@@ -153,7 +153,7 @@
   <link rel="apple-touch-icon-precomposed" sizes="180x180" href="apple-touch-icon.png">
   <meta name="msapplication-TileImage" content="icon-192.png">
   <meta name="msapplication-TileColor" content="#1b2138">
-  <script>window.__APP_VER = "c6cd97d868";</script>
+  <script>window.__APP_VER = "b16ef66e65";</script>
 </head>
 <body>
 <div id="err"></div>
@@ -425,9 +425,9 @@ const МИРЫ = [
     stages:[
       { id:'so1', name:'🐭 Погоня за ключом', desc:'Призрак-мышь украл ключ — догони его' },
       { id:'so2', name:'🏚 Осмотр комнат',    desc:'Перелови призраков в комнатах' },
-      { id:'so3', name:'🏆 Трофейный зал',    desc:'Главный трофей… отвернёшься — сбежит' },
-      { id:'so4', name:'👻🐭 Облава',          desc:'Призраки и мыши во всех комнатах' },
-      { id:'so5', name:'👤 МОРФ — ФИНАЛ',     desc:'Меняет облик — стреляй предметами, 6 раз' },
+      { id:'so3', name:'🏆 Трофейный зал',    desc:'Витрина, удар грома и шорох за спиной' },
+      { id:'so4', name:'🚪 Побег в погреб', desc:'Замри у витрины. После рёва беги к двери' },
+      { id:'so5', name:'👤 МОРФ — ФИНАЛ',     desc:'Разбей облик выстрелом и тяни Морфа турбовакуумом' },
     ] },
 ];
 const STAGES = МИРЫ.flatMap(m => m.stages);
@@ -1132,7 +1132,7 @@ function updateHud() {
               bag.pool ? 'бассейн' : null, bag.lib ? 'библиотека' : null].filter(Boolean);
   $('keyCard').textContent = '🔑 ' + (кл.length ? кл.join(', ') : '—');
   $('spectreBtn').style.display = hasSpectre ? 'flex' : 'none';
-  $('toolCard').textContent = tool === 'vac' ? '🌀 ВИХРЬ-3000' + (held.length ? ' · на щётке: ' + held.map(h => h.label).join(', ') : '')
+  $('toolCard').textContent = tool === 'vac' ? (so?.трофей?.турбо ? '🌀 ТУРБОВАКУУМ' : '🌀 ВИХРЬ-3000') + (held.length ? ' · на щётке: ' + held.map(h => h.label).join(', ') : '')
                             : tool === 'blower' ? '🍃 воздуходувка (только выдув)'
                             : 'руки пустые';
   $('taskCard').textContent = task;
@@ -1693,7 +1693,10 @@ function updateТропа(dt) {
   Snd.ghostMoan();
   bigMsg('🏰 ДОМ ПРИЗРАКОВЫХ', 3, '#c4b5fd');
   if (!save.stages.so1) setTimeout(() => { if (state === 'play') startSo1(); }, 1200);
-  else setTimeout(() => { if (state === 'play' && !save.stages.so2) startSo2(); }, 1200);
+  else {
+    границы.z1=SO_IN.z1-1;so.открыта=true;so.дверь.mesh.rotation.y=1.2;so.дверь.mesh.position.x=SOX+1.8;
+    if (!save.stages.so2) startSo2(); else startSo3();
+  }
   updateHud();
 }
 function updatePoolExtras(dt) {
@@ -1793,7 +1796,7 @@ function buildSosedHouse() {
   const заб = (x1,z1,x2,z2)=>{ const len=Math.hypot(x2-x1,z2-z1), гор=Math.abs(z2-z1)<0.1;
     const m=new THREE.Mesh(new THREE.BoxGeometry(гор?len:0.5,3,гор?0.5:len),тёмн);
     m.position.set((x1+x2)/2,1.5,(z1+z2)/2); world.add(m); walls.push({x1,z1,x2,z2}); };
-  заб(SOX-34,SOZ-29,SOX+34,SOZ-29); заб(SOX-34,SOZ+29,SOX+34,SOZ+29);
+  заб(SOX-34,SOZ-29,SO_IN.x1,SOZ-29); заб(SO_IN.x2,SOZ-29,SOX+34,SOZ-29); заб(SOX-34,SOZ+29,SOX+34,SOZ+29);
   заб(SOX-34,SOZ-29,SOX-34,SOZ+29); заб(SOX+34,SOZ-29,SOX+34,SOZ+29);
   // фонари у крыльца
   for (const dx of [-6, 6]) {
@@ -1956,7 +1959,8 @@ function buildTrophyHall() {
   const маяк = new THREE.PointLight(0xffd166, 0, 16); маяк.position.set(0, 1.5, 0); шум.add(маяк);
   шум.position.set(шx, 0, шz); шум.visible = false; world.add(шум);
   so.трофей = { x:SOX, z:zc, морф, стекло, крышка, свет, сбежал:false, увиден:false, отворотT:0,
-                фаза:'ждём', t:0, нытьё:0, шум:{ x:шx, z:шz, mesh:шум, маяк } };
+                фаза:'ожидание этапа', t:0, нытьё:0, шум:{ x:шx, z:шz, mesh:шум, маяк } };
+  декорПогреба();
 }
 function startSo3() {
   const t = so.трофей; if (!t) return;
@@ -1975,7 +1979,7 @@ function трофейГрохот() {
   lightning.flash = 1;                                   // ⚡ вспышка на весь дом
   setTimeout(() => { if (state === 'play') Snd.thunder(); }, 500);
   Snd.tone(90, 0.6, 'sawtooth', 0.3, 50); Snd.noise(0.55, 0.26, 420, 1);
-  t.шум.mesh.visible = true;
+  t.шум.mesh.visible = true; светЗала(true); t.свет.intensity=.45;
   bigMsg('⚡ ГРОМ…\nи что-то с грохотом упало в комнатах', 3.4, '#fca5a5');
   say('💙 Дом', 'Ой! Там что-то рухнуло. Сходи глянь, что это было, — я послежу за витриной.', 9);
   task = '🔊 Сходи проверь, что грохнуло в комнатах';
@@ -1987,9 +1991,9 @@ function трофейСбежал() {
   t.шум.маяк.intensity = 0;
   t.морф.visible = false; t.свет.intensity = 0;
   t.стекло.material.color.setHex(0xff8a8a);
-  Snd.tone(120, 0.7, 'sawtooth', 0.28, 60); Snd.noise(0.7, 0.2, 300, 1); Snd.ghostMoan();
-  bigMsg('💥 СЗАДИ ЗВЯКНУЛО СТЕКЛО!', 3, '#fca5a5');
-  say('💙 Дом', 'Упал просто кубок… СТОЙ. Ты слышал? Витрина! Бегом назад!', 9);
+  Snd.noise(.45,.08,620,1);
+  bigMsg('На полу лежит кубок', 3, '#fca5a5');
+  say('💙 Дом', 'Просто кубок свалился с полки. Кажется, всё в порядке. Пора обратно.', 9);
   task = '🏆 Скорее обратно к витрине!';
   updateHud();
 }
@@ -1997,16 +2001,7 @@ function трофейПусто() {
   const t = so.трофей; t.фаза = 'готово';
   save.stages.so3 = true; saveNow();
   for (let i = 0; i < 26; i++) puff(t.x + rnd(-1.4,1.4), rnd(1.5,4.5), t.z + rnd(-1.4,1.4), 0xd6d8de);
-  // 🔦 свежий след Морфа от витрины к выходу — видно только Спектром (связка с новой механикой)
-  for (let i = 0; i <= 13; i++)
-    поставитьСлед(t.x + rnd(-0.5,0.5), t.z + 1.8 + i*1.1, Math.PI, 0xd6d8de);
-  Snd.ghostMoan();
-  bigMsg('💨 ВИТРИНА ПУСТА!\nМорф сбежал…', 4, '#fca5a5');
-  say('💙 Дом', 'Я отвернулся на секунду… Он на свободе. Включи 🔦 СПЕКТР — видишь следы? ' +
-      'Он ушёл в комнаты. Теперь он спрячется среди других — жди облаву.', 12);
-  task = '👻🐭 Облава: он где-то среди них';
-  updateHud();
-  setTimeout(() => { if (state === 'play') startSo4(); }, 3000);
+  startSo4();
 }
 /* ⚠️ БЫЛО (жалоба Марка 12.09): трофей сбегал, стоило ОТВЕРНУТЬСЯ на 2,2 секунды.
    А в доме сама по себе бьёт гроза — ребёнок оборачивался на случайный гром, и витрина
@@ -2016,6 +2011,8 @@ function трофейПусто() {
    больше ничего не ломает. */
 function updateTrophy(dt) {
   const t = so && so.трофей; if (!t || !player) return;
+  if (['ожидание этапа','бой','погреб'].includes(t.фаза)) return;
+  if (['тишина','мышь','погоня','спуск','прилёт'].includes(t.фаза)) {сценаПогони(t,dt);return;}
   t.морф.rotation.y += dt * 0.6;
   t.морф.position.y = 1.9 + Math.sin(time*1.4)*0.12;
   if (t.фаза === 'готово') return;
@@ -2035,7 +2032,7 @@ function updateTrophy(dt) {
   if (t.фаза === 'шум') {                            // 2️⃣ сходить на грохот
     t.шум.маяк.intensity = 5 + Math.sin(time*4)*3;   // маячок пульсирует — видно, куда идти
     const dш = Math.hypot(t.шум.x-player.x, t.шум.z-player.z);
-    if (dш < 4.5 || d > 16) трофейСбежал();
+    if (dш < 4.5) трофейСбежал();
     else if (t.t > 14 && t.нытьё < 1) { t.нытьё = 1;
       say('💙 Дом', 'Ну же, глянь, что там упало. Видишь жёлтый огонёк в комнате?', 7); }
     else if (t.t > 28 && t.нытьё < 2) { t.нытьё = 2;
@@ -2079,22 +2076,143 @@ function startSo2() {
   task = '🏚 Перелови призраков в доме (0/5)';
   updateHud();
 }
-/* 👻🐭 so4 — ОБЛАВА: во всех комнатах призраки И мыши. */
-function startSo4() {
-  if (so.облава) return;
-  so.облава = [];
-  const g = [['tihonya',SOX-13,SOZ-13],['buyan',SOX+13,SOZ-14],['domosed',SOX-13,SOZ-32],
-             ['shelest',SOX+12,SOZ-33],['pronyra',SOX,SOZ-20],['fantom',SOX+6,SOZ-45]];
-  g.forEach(([k,x,z], i) => setTimeout(() => { if (state !== 'play') return;
-    so.облава.push(spawnGhost(k, x, z)); }, 200 + i*400));
-  so.мышиОблавы = 0;
-  [[SOX-8,SOZ-12],[SOX+8,SOZ-18],[SOX-10,SOZ-28],[SOX+10,SOZ-35],[SOX-3,SOZ-44],[SOX+4,SOZ-47]]
-    .forEach(([x,z]) => { const m = spawnMouse(x, z); m.вДоме = true; so.мышиОблавы++; });
-  bigMsg('👻🐭 ОБЛАВА!\nпризраки и мыши по всему дому', 4, '#fca5a5');
-  say('💙 Дом', 'Он поднял весь дом! Перелови ВСЕХ — до единого. Тогда он выйдет сам.', 9);
-  task = '👻🐭 Облава: перелови всех призраков и мышей';
-  updateHud();
+const ПОГРЕБ_МОРФА = {x:SOX,z:-88};
+function декорПогреба() {
+  const ц=ПОГРЕБ_МОРФА, t=so.трофей;
+  const дерево=new THREE.MeshStandardMaterial({color:0x4e342b,roughness:.93});
+  const кладка=new THREE.MeshStandardMaterial({color:0x535866,roughness:.92});
+  function блок(x,y,z,w,h,d,mat) {
+    const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
+    mesh.position.set(x,y,z); world.add(mesh); return mesh;
+  }
+  t.дверь=блок(SOX+10,1.8,-50.9,3.4,3.6,.28,дерево);
+  блок(SOX+10,3.65,-50.7,3.9,.22,.4,M.metal);
+  for(const x of [-1.8,1.8]) блок(SOX+10+x,1.8,-50.7,.23,3.7,.4,M.metal);
+  phSign(world,'ПОГРЕБ','',SOX+10,2.55,-50.65,2.7,.78);
+  t.выход=new THREE.PointLight(0xffcd79,0,10); t.выход.position.set(SOX+10,2.8,-49);world.add(t.выход);
+  блок(ц.x,-.16,ц.z,33,.32,24,кладка);
+  for (const x of [-16.5,16.5]) блок(ц.x+x,3.2,ц.z,.5,6.4,24,кладка);
+  for (const z of [-12,12]) блок(ц.x,3.2,ц.z+z,33,6.4,.5,кладка);
+  блок(ц.x,6.5,ц.z,34,.35,25,дерево);
+  for(const z of [-9,-3,3,9]) {
+    блок(ц.x,5.95,ц.z+z,33,.5,.5,дерево);
+    for(const x of [-15.7,15.7]) блок(ц.x+x,3,ц.z+z,.55,6,.55,дерево);
+  }
+  const свет=new THREE.PointLight(0x86cfff,18,34); свет.position.set(ц.x,4,ц.z+3);world.add(свет);
+  phSign(world,'ТУРБОВАКУУМ','',ц.x,2.6,ц.z-11.65,4.8,1);
 }
+function светЗала(погасить) {
+  const t=so.трофей;
+  if (!t.лампы) t.лампы=world.children.filter(o=>o.isPointLight && o!==t.свет && o!==t.выход &&
+    Math.abs(o.position.x-SOX)<18 && o.position.z<=-9 && o.position.z>=-52).map(o=>[o,o.intensity]);
+  for(const [лампа,сила] of t.лампы) лампа.intensity=погасить?0:сила;
+  renderer.toneMappingExposure=погасить ? .61 : 1.2;
+  t.темно=погасить;
+}
+function убратьПогоню() {
+  const t=so.трофей; if (!t) return;
+  светЗала(false); t.выход.intensity=0; t.дверь.rotation.y=0;
+  if(t.мышка){world.remove(t.мышка);t.мышка=null;}
+  if(t.гость){world.remove(t.гость);t.гость=null;}
+  t.турбо=false; t.подобрать=null; t.предвестник=0;
+}
+function startSo4() {
+  const t=so.трофей;
+  t.увиден=t.сбежал=true; t.морф.visible=false; t.свет.intensity=0;
+  t.фаза='тишина'; t.t=0; светЗала(true);
+  Snd.noise(.6,.12,850,2); Snd.tone(64,.8,'sine',.1,43);
+  bigMsg('Витрина пуста',2.2,'#a7a9c9'); task='Тише. Замри на секунду и прислушайся.'; updateHud();
+  t.прошлыйX=player.x; t.прошлыйZ=player.z;
+}
+function начатьПогоню(t) {
+  t.фаза='погоня'; t.t=0; hint('Дверь в погреб у правой стены трофейного зала');
+  t.гость=makeGhostMesh(0xe3d5f8); t.гость.scale.setScalar(2.3);
+  t.гость.position.set(SOX-5,1.35,-48); world.add(t.гость);
+  t.гость.traverse(o=>{if(o.material?.emissive){o.material.emissive.setHex(0xba4570);o.material.emissiveIntensity=1.15;}});
+  t.выход.intensity=14; t.дверь.rotation.y=-1.12;
+  Snd.noise(.95,.27,630,.8); Snd.tone(135,.95,'sawtooth',.25,37); Snd.ghostMoan();
+  task='Беги к освещённой двери ПОГРЕБА справа от витрины!'; bigMsg('БЕГИ!',1.4,'#ff9393'); updateHud();
+}
+function войтиВПогреб() {
+  const t=so.трофей, ц=ПОГРЕБ_МОРФА;
+  убратьПогоню(); t.увиден=t.сбежал=true;t.фаза='погреб'; t.t=0; t.морф.visible=false;
+  границы={x1:ц.x-15.7,x2:ц.x+15.7,z1:ц.z-11.2,z2:ц.z+11.2};
+  player.x=ц.x;player.z=ц.z+9;player.yaw=0; player.pitch=-.16;
+  t.подобрать=addPickup('турбо',ц.x,ц.z-6,'Турбовакуум');
+  task='🌀 Подойди к турбовакууму под вывеской'; bigMsg('Погреб Призраковых',2.3,'#8ed3e7'); updateHud();
+}
+function сценаПогони(t,dt) {
+  t.t+=dt;
+  if(t.фаза==='тишина') {
+    const шум=mode || Math.hypot(t.прошлыйX-player.x,t.прошлыйZ-player.z)>dt*.85;
+    t.прошлыйX=player.x;t.прошлыйZ=player.z;
+    if(шум){t.t=0;return;}
+    if(t.t<2.2)return;
+    const мышь=spawnMouse(player.x-3.5,player.z-2.3);
+    mice.splice(mice.indexOf(мышь),1); t.мышка=мышь.mesh;t.мышка.scale.setScalar(1.7);
+    t.фаза='мышь';t.t=0; Snd.tone(1650,.16,'triangle',.1,920);
+  } else if(t.фаза==='мышь'){
+    t.мышка.position.x+=dt*5.5;
+    if(t.t>1.2){world.remove(t.мышка);t.мышка=null;начатьПогоню(t);}
+  } else if(t.фаза==='погоня'){
+    if(Math.hypot(player.x-t.дверь.position.x,player.z-t.дверь.position.z)<2.4) {
+      t.фаза='спуск';t.t=0;player.x=SOX+10;player.z=-49.4;player.yaw=0;Snd.noise(.85,.13,440,1);return;
+    }
+    const м=t.гость.position,dx=player.x-м.x,dz=player.z-м.z,d=Math.hypot(dx,dz)||1;
+    t.гость.lookAt(player.x,1.4,player.z);
+    if(t.t<.55) player.yaw=Math.atan2(player.x-м.x,player.z-м.z);
+    if(t.t>1.1){м.x+=dx/d*2.7*dt;м.z+=dz/d*2.7*dt;}
+    if(d<1.4){hurt(1);if(state==='play'){м.set(SOX-6,1.4,-49);t.t=0;bigMsg('Он рядом! К освещённой двери!',1.5,'#ffba99');}}
+  } else if(t.фаза==='спуск'){
+    player.y=2.3-1.85*Math.min(1,t.t);player.pitch=-.48;player.z=-49.4-t.t*1.6;
+    if(t.t>=1) войтиВПогреб();
+  } else if(t.фаза==='прилёт'){
+    const ц=ПОГРЕБ_МОРФА,k=Math.min(1,t.t/2.6);
+    t.гость.position.set(ц.x+Math.sin(k*Math.PI)*4,4.8-3*k,ц.z+9-13*k);
+    t.гость.scale.setScalar(.45+k*1.4); t.гость.lookAt(player.x,1.6,player.z);
+    if(k===1){world.remove(t.гость);t.гость=null;t.фаза='бой';startSo5();}
+  }
+}
+function прилётМорфа() {
+  const t=so.трофей;t.турбо=true;tool='vac';t.фаза='прилёт';t.t=0;
+  t.гость=makeGhostMesh(0xe2d3f2);world.add(t.гость);
+  player.yaw=Math.atan2(player.x-ПОГРЕБ_МОРФА.x,player.z-(ПОГРЕБ_МОРФА.z+9));player.pitch=.12;
+  hint('Разбивай облики выстрелами бочек. Настоящего Морфа тяни турбовакуумом.');
+  сценаПогони(t,0);Snd.ghostMoan();Snd.tone(70,1.4,'sawtooth',.2,43);
+  bigMsg('Турбовакуум у тебя',2,'#7dd3fc');task='Из тёмного конца погреба кто-то летит…';updateHud();
+}
+let теньДома=null, входИспуган=false, времяТени=0;
+function силуэтПасти() {
+  const c=document.createElement('canvas');c.width=384;c.height=384;const g=c.getContext('2d');
+  g.fillStyle='#110e22';g.beginPath();g.moveTo(25,348);g.bezierCurveTo(40,280,18,58,173,39);
+  g.bezierCurveTo(307,5,330,161,317,227);g.quadraticCurveTo(338,282,362,303);g.lineTo(308,292);g.lineTo(319,333);g.lineTo(275,316);g.quadraticCurveTo(170,372,25,348);g.fill();
+  g.fillStyle='#5e4156';g.beginPath();g.ellipse(190,221,102,78,-.12,0,Math.PI*2);g.fill();
+  g.fillStyle='#c4b7ac';
+  for(let i=0;i<9;i++){const x=100+i*21,v=Math.sqrt(Math.max(0,1-((x-190)/102)**2));
+    for(const s of [-1,1]){const y=221+s*74*v;g.beginPath();g.moveTo(x-8,y);g.lineTo(x+7,y);g.lineTo(x+2,y-s*(16+v*16));g.fill();}}
+  for(const x of [135,225]){g.fillStyle='#a89eb1';g.beginPath();g.ellipse(x,124,14,4,-.15,0,Math.PI*2);g.fill();}
+  const mat=new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),transparent:true,opacity:.6,depthWrite:false,side:THREE.DoubleSide});
+  const т=new THREE.Mesh(new THREE.PlaneGeometry(3.8,3.8),mat);т.visible=false;world.add(т);return т;
+}
+function шорохиДома(dt) {
+  if(!входИспуган && doorOpen && Math.abs(player.x)<3 && player.z>3 && player.z<7.6){
+    входИспуган=true;времяТени=1.65;теньДома ||= силуэтПасти();
+    теньДома.rotation.x=-Math.PI/2; теньДома.rotation.z=-.24; теньДома.scale.set(1.08,1.65,1);
+    теньДома.position.set(player.x+1.1,.085,player.z-3.9);теньДома.visible=true;
+    lightning.flash=1;Snd.thunder();
+  }
+  if(времяТени>0){времяТени-=dt;теньДома.material.opacity=Math.min(.64,Math.max(0,времяТени*.8));теньДома.visible=времяТени>0;}
+  if(!so?.осмотр)return;
+  const t=so.трофей;
+  if(!t.предвестник && player.z<-23 && Math.abs(player.x-SOX)<16){
+    t.предвестник=1;Snd.noise(.8,.1,1400,1);Snd.tone(133,.55,'triangle',.12,66);
+    say('🧍 Ты','Кто-то прошёл по ту сторону стены…',4);
+  } else if(t.предвестник===1 && player.z<-30){
+    t.предвестник=2;Snd.noise(.25,.16,520,2);Snd.ghostMoan();
+    say('🧍 Ты','Три царапины на двери. Последняя ещё осыпается.',4);
+  }
+}
+
 /* 👤 so5 — МОРФ: превращается в боссов, бить только выстрелом предметом. 6 попаданий. */
 /* 🎭 Морф принимает облик ТЕХ БОССОВ, с которыми ты уже сражался (просьба Марка 06.09):
    берём из хранилища (save.seen) и пройденных этапов. Если ты бился только с пауком —
@@ -2110,8 +2228,7 @@ const МОРФ_ВСЕ = [
   { kind:'polter',    имя:'ПОЛТЕРГЕЙСТ',     был:() => (save.seen.polter|0) > 0 },
 ];
 function морфДоступные() {
-  const есть = МОРФ_ВСЕ.filter(o => o.был());
-  return есть.length ? есть : [МОРФ_ВСЕ[0]];        // на крайний случай — паук
+  return МОРФ_ВСЕ.filter((о,i)=>i<3 || о.был());
 }
 /* 👤 БОЙ С МОРФОМ — схема Марка 12.09, в два приёма:
    1️⃣ он в ОБЛИКЕ босса — луч бесполезен, надо ВЫСТРЕЛИТЬ в него ящиком → облик разбивается;
@@ -2120,8 +2237,8 @@ function морфДоступные() {
       поймал в луч — он снова принимает облик следующего босса. Три круга — и всё. */
 function startSo5() {
   if (so.морф) return;
-  const zc = SOZ-45;
-  so.морф = { жизни:0, нужно:3, попаданий:0, обликИдx:0, mesh:null, x:SOX, z:zc-2, cd:0,
+  const zc = ПОГРЕБ_МОРФА.z;
+  so.морф = { жизни:0, нужно:морфДоступные().length, попаданий:0, обликИдx:0, mesh:null, x:SOX, z:zc-2, cd:0,
               фаза:'облик', тяга:0, окно:0, найд:0, прятки:0 };
   морфОблик(0);
   // 📦 ящики-снаряды по залу — ими и разбивать облик
@@ -2134,13 +2251,15 @@ function startSo5() {
   Snd.music(true, 'boss');
   bigMsg('👤 МОРФ!\nв облике босса луч его не берёт — СТРЕЛЯЙ ящиком', 4.5, '#d6d8de');
   say('💙 Дом', 'Сбей с него облик выстрелом — а как вылезет настоящий, ДЕРЖИ ВСАСЫВАНИЕ ' +
-      'и тяни его. Три раза — и он твой.', 11);
-  task = '👤 МОРФ: 0/3 — сбей облик выстрелом';
+      'и тяни его. Последний облик — последняя попытка Морфа.', 11);
+  task = '👤 МОРФ: 0/'+so.морф.нужно+' — сбей облик выстрелом';
   updateHud();
 }
 function морфВылез() {
   const m = so.морф;
   m.фаза = 'вылез'; m.тяга = 0; m.окно = 15;
+  const прежний=m.mesh; world.remove(прежний);
+  m.mesh=makeGhostMesh(0xd6d8de);m.mesh.position.copy(прежний.position);world.add(m.mesh);
   m.цельМасштаб = 1.15;                              // облик разбит — настоящий Морф МЕЛКИЙ
   m.mesh.traverse(o => { if (o.material && o.material.emissive) {
     o.material.emissive.setHex(0xffffff); o.material.emissiveIntensity = 1.1; } });
@@ -2175,7 +2294,7 @@ function морфИсчез() {
   m.фаза = 'исчез'; m.найд = 0; m.прятки = 30;
   const сx = m.x, сz = m.z;
   m.x = clamp(SOX + rnd(-13, 13), SO_IN.x1+3, SO_IN.x2-3);
-  m.z = clamp(rnd(SO_IN.z1+4, SOZ-40), SO_IN.z1+3, SOZ-40);
+  m.z = ПОГРЕБ_МОРФА.z+rnd(-8,8);
   // 🔦 дорожка следов от старого места к новому — по ней его и найдёшь
   for (let i = 0; i <= 16; i++) {
     const k = i/16;
@@ -2218,8 +2337,8 @@ function морфОблик(i) {
     setTimeout(() => world.remove(вспышка), 260);
     m.схлоп = { mesh:старый, t:0 };                  // старый облик схлопывается в точку
   }
-  const mesh = makeGhostMesh(0xd6d8de);              // 👤 всегда СВЕТЛО-СЕРЫЙ, силуэт — по боссу
-  const цель = 1.3 + (инфо.scale || 1) * 0.55;
+  const mesh = vaultModel(о.kind);
+  const цель = о.kind==='spider' ? .66 : о.kind==='zevaka' ? .52 : 1.3+(инфо.scale||1)*.55;
   mesh.scale.setScalar(0.05);                        // ...и вырастает из точки
   mesh.position.set(m.x, 1.2, m.z); world.add(mesh);
   m.mesh = mesh; m.цельМасштаб = цель; m.рост = 0;
@@ -2274,7 +2393,7 @@ function updateMorph(dt) {
     // вырывается: отлетает от игрока и мечется
     m.x -= (dx/d)*2.1*dt + Math.cos(time*3.1)*1.4*dt;
     m.z -= (dz/d)*2.1*dt + Math.sin(time*3.1)*1.4*dt;
-    m.x = clamp(m.x, SO_IN.x1+2, SO_IN.x2-2); m.z = clamp(m.z, SO_IN.z1+2, SOZ-39);
+    m.x = clamp(m.x, SO_IN.x1+2, SO_IN.x2-2); m.z = clamp(m.z, ПОГРЕБ_МОРФА.z-10, ПОГРЕБ_МОРФА.z+10);
     m.mesh.position.set(m.x, 1.4 + Math.sin(time*5)*0.3, m.z);
     m.mesh.lookAt(player.x, 1.4, player.z);
     if (m.окно < 4 && Math.random() < dt*3) bigMsg('⏳ Он вот-вот уйдёт!', 0.7, '#fca5a5');
@@ -2284,7 +2403,7 @@ function updateMorph(dt) {
   if (m.фаза === 'исчез') {                          // 3️⃣ ищем Спектром
     m.прятки -= dt;
     m.x += Math.cos(time*0.7)*1.1*dt; m.z += Math.sin(time*0.5)*1.1*dt;
-    m.x = clamp(m.x, SO_IN.x1+2, SO_IN.x2-2); m.z = clamp(m.z, SO_IN.z1+2, SOZ-39);
+    m.x = clamp(m.x, SO_IN.x1+2, SO_IN.x2-2); m.z = clamp(m.z, ПОГРЕБ_МОРФА.z-10, ПОГРЕБ_МОРФА.z+10);
     m.mesh.position.set(m.x, 1.4 + Math.sin(time*2)*0.2, m.z);
     const вЛуче = spectreOn && inBeam(m.x, 1.4, m.z) > 0;
     m.найд = вЛуче ? m.найд + dt : Math.max(0, m.найд - dt*0.7);
@@ -2305,7 +2424,7 @@ function updateMorph(dt) {
   const скор = d > 7 ? 2.6 : 1.2;
   m.x += (dx/d)*скор*dt + Math.cos(time*1.1)*0.8*dt;
   m.z += (dz/d)*скор*dt + Math.sin(time*1.1)*0.8*dt;
-  m.x = clamp(m.x, SO_IN.x1+2, SO_IN.x2-2); m.z = clamp(m.z, SO_IN.z1+2, SOZ-39);
+  m.x = clamp(m.x, SO_IN.x1+2, SO_IN.x2-2); m.z = clamp(m.z, ПОГРЕБ_МОРФА.z-10, ПОГРЕБ_МОРФА.z+10);
   m.mesh.position.set(m.x, 1.2 + Math.sin(time*2)*0.25, m.z);
   m.mesh.lookAt(player.x, 1.2, player.z);
   m.cd -= dt;
@@ -2313,7 +2432,7 @@ function updateMorph(dt) {
 }
 function updateSo(dt) {
   if (!so || !player) return;
-  updateTrophy(dt); updateMorph(dt);
+  шорохиДома(dt); updateTrophy(dt); updateMorph(dt);
   // 🏚 осмотр комнат пройден?
   if (so.осмотр && !save.stages.so2 && so.комнаты && so.комнаты.length === 5) {
     const живы = so.комнаты.filter(g => g.alive).length;
@@ -2323,19 +2442,9 @@ function updateSo(dt) {
       say('💙 Дом', 'Комнаты чисты. А теперь — трофейный зал в самом конце.', 7);
       setTimeout(() => { if (state === 'play') startSo3(); }, 1500); }
   }
-  // 👻🐭 облава пройдена → выходит Морф
-  if (so.облава && !save.stages.so4 && so.облава.length === 6) {
-    const живыхПр = so.облава.filter(g => g.alive).length;
-    // ⚠️ считаем ТОЛЬКО мышей внутри дома: садовые мыши поместья не должны блокировать этап
-    const живыхМш = mice.filter(m => m.alive && m.x > SO_IN.x1 && m.x < SO_IN.x2 &&
-                                     m.z > SO_IN.z1 && m.z < SO_IN.z2).length;
-    if (!живыхПр && !живыхМш) { save.stages.so4 = true; saveNow(); so.облава = null;
-      bigMsg('✨ ВСЕ ПОЙМАНЫ!\nтеперь он выйдет сам…', 3.6, '#86efac');
-      setTimeout(() => { if (state === 'play') startSo5(); }, 2500); }
-    else task = '👻🐭 Облава: призраков ' + живыхПр + ', мышей ' + живыхМш;
-  }
   // догнал мышь → ключ у тебя → дверь открывается
   if (so.started && !so.открыта && hasKey && so.мышь && !so.мышь.withKey) {
+    границы.z1=SO_IN.z1-1;
     so.открыта = true; save.stages.so1 = true; saveNow();
     if (so.дверь) { so.дверь.mesh.rotation.y = 1.2; so.дверь.mesh.position.x += 1.8; }
     Snd.catchWin();
@@ -4000,7 +4109,7 @@ function addPickup(kind, x, z, label) {
     ring.rotation.x = Math.PI/2; ring.position.y = 0.46; g.add(ring);
     const gl = new THREE.PointLight(0x38bdf8, 2.2, 6); gl.position.y = 0.7; g.add(gl);
   }
-  if(kind==='vac')phVisual(()=>ph2FoundVacuum(g));
+  if(kind==='vac' || kind==='турбо')phVisual(()=>ph2FoundVacuum(g));
   g.position.set(x, kind === 'blower' ? 0.5 : kind === 'spectre' ? 1.25 : 1.15, z);
   world.add(g);
   const p = { kind, x, z, label, mesh: g, taken: false };
@@ -4028,6 +4137,7 @@ function startGame(stageId) {
   props.forEach(p => { p.searched = false; p.hides = null; });
   // 💎 кристаллы: в саду, в гараже и в холле — у каждого своя форма и цвет
   addCrystal('sad', -14, 26, 0.9, true); addCrystal('sad', 21, 17, 0.9, true);
+  for(const [x,z] of [[-9,35],[12,25],[25,15],[-23,18]]) addCrystal('sad',x,z,.8,true);
   addCrystal('garazh', -27, -10, 0.9, true);
   addCrystal('holl', 0, -12, 0.9, true);
   // 🔑 ключ от кухни прячем в случайный комод, ещё в двух — кристалл
@@ -4055,13 +4165,14 @@ function startGame(stageId) {
   caustics.forEach(c => c.mesh.visible = true);
   lockers.forEach(l => { l.открыт = false; l.занят = false; l.призрак = null;
     l.дверца.rotation.y = 0; l.дверца.position.set(l.x + 0.66, 2.0, l.z); });
-  if (so) { so.started = false; so.мышь = null;      // 🏰 дом Призраковых — сброс
+  входИспуган=false; времяТени=0; if(теньДома)теньДома.visible=false;
+  if (so) { убратьПогоню(); if(so.морф?.схлоп) world.remove(so.морф.схлоп.mesh); so.started = false; so.мышь = null;      // 🏰 дом Призраковых — сброс
     if (so.открыта && so.дверь) { so.дверь.mesh.rotation.y = 0; so.дверь.mesh.position.x = SOX; }
     so.открыта = false; so.комнаты = null; so.осмотр = false; so.облава = null;
     if (so.морф && so.морф.mesh) world.remove(so.морф.mesh);
     so.морф = null;
     if (so.трофей) { so.трофей.сбежал = false; so.трофей.увиден = false; so.трофей.отворотT = 0;
-      so.трофей.фаза = 'ждём'; so.трофей.t = 0; so.трофей.нытьё = 0;
+      so.трофей.фаза = 'ожидание этапа'; so.трофей.t = 0; so.трофей.нытьё = 0;
       so.трофей.шум.mesh.visible = false; so.трофей.шум.маяк.intensity = 0;
       so.трофей.морф.visible = true; so.трофей.свет.intensity = 7;
       so.трофей.стекло.material.color.setHex(0xbfe8ff); } }
@@ -4200,14 +4311,14 @@ function skipTo(id) {
   if (id === 'so2') { вДомПризраковых(); player.x = SOX; player.z = SOZ-13; player.yaw = Math.PI;
     setTimeout(() => { if (state === 'play') startSo2(); }, 900); }
   if (id === 'so3') { вДомПризраковых(); save.stages.so2 = true;
-    player.x = SOX; player.z = SOZ-36; player.yaw = Math.PI;
+    player.x = SOX; player.z = SOZ-36; player.yaw = 0;
     setTimeout(() => { if (state === 'play') startSo3(); }, 900); }
   if (id === 'so4') { вДомПризраковых(); save.stages.so2 = true; save.stages.so3 = true;
-    player.x = SOX; player.z = SOZ-20; player.yaw = Math.PI;
+    player.x = SOX; player.z = SOZ-41; player.yaw = 0;
     setTimeout(() => { if (state === 'play') startSo4(); }, 900); }
   if (id === 'so5') { вДомПризраковых(); save.stages.so2 = true; save.stages.so3 = true; save.stages.so4 = true;
     player.x = SOX; player.z = SOZ-41; player.yaw = Math.PI;
-    setTimeout(() => { if (state === 'play') startSo5(); }, 900); }
+    войтиВПогреб(); }
   // 🏀 СПОРТУЧАСТОК — отдельное место, входим телепортом с пылесосом
   if (['sp1','sp2','sp3','sp4'].includes(id)) {
     дать(); пылесос();
@@ -4595,6 +4706,7 @@ function interact() {
     if (Math.hypot(p.x-player.x, p.z-player.z) > 2.6) continue;
     p.taken = true; p.mesh.visible = false;
     Snd.pickup();
+    if (p.kind === 'турбо') { save.stages.so4=true; saveNow(); прилётМорфа(); return; }
     if (p.kind === 'blower') {
       tool = 'blower';
       bigMsg('🍃 САДОВАЯ ВОЗДУХОДУВКА', 2, '#fbbf24');
@@ -5310,7 +5422,7 @@ function updateBeam(dt) {
   if (best.type === 'morph') {                        // 🌀 ТЯНЕМ МОРФА
     const m = best.obj;
     if (mode === 'suck') {
-      m.тяга = clamp(m.тяга + dt * bestW * 0.5 * (suckPower()/CFG.suckDps), 0, 1);
+      m.тяга = clamp(m.тяга + dt * bestW * (so.трофей.турбо ? .85 : .5) * (suckPower()/CFG.suckDps), 0, 1);
       const dx = m.x-player.x, dz = m.z-player.z, dd = Math.hypot(dx, dz) || 1;
       m.x -= dx/dd * 2.4 * dt; m.z -= dz/dd * 2.4 * dt;   // подтягивается к трубе
       if (Math.random() < 0.6) puff(m.x, 1.4 + rnd(-0.5,0.5), m.z, 0xffffff);
@@ -5651,6 +5763,7 @@ function updateShots(dt) {
       const p = s.prop; p.inNozzle = false;
       // 🏀 спорт-мяч возвращается на своё поле, а не в дом (общий clamp его сносил)
       if (p.sportBall) { p.x = p.home.x; p.z = p.home.z; }
+      else if (p.морфБочка) { p.x=clamp(s.x,SOX-14,SOX+14); p.z=clamp(s.z,ПОГРЕБ_МОРФА.z-9,ПОГРЕБ_МОРФА.z+9); }
       else { p.x = clamp(s.x, -30, 30); p.z = clamp(s.z, -22, 40); }
       // ⚠️ БАГ (Марк 06.09): меш выбрасывали из мира и НЕ возвращали —
       // после гола мяч исчезал навсегда и играть было нечем.
@@ -5987,7 +6100,7 @@ window.__dbg = {
     призраков:ghosts.filter(g=>g.alive && !g.inProp).length, мышей:mice.filter(m=>m.alive).length,
     примерG: (ghosts.find(g=>g.alive)||{})._слX, примерM: (mice.find(m=>m.alive)||{})._слX }; },
   toMorph(){ const m = so && so.морф; if (!m || !m.mesh) return null;
-    player.x = clamp(m.x + 3.2, SO_IN.x1+2, SO_IN.x2-2); player.z = clamp(m.z + 3.2, SO_IN.z1+2, SOZ-40);
+    player.x = clamp(m.x + 3.2, SO_IN.x1+2, SO_IN.x2-2); player.z = clamp(m.z + 3.2, границы.z1, границы.z2);
     this.look(m.x, m.z, 1.4); return m.фаза; },
   toTrophyNoise(){ const t = so && so.трофей; if (!t) return null;
     player.x = t.шум.x; player.z = t.шум.z + 2; this.look(t.шум.x, t.шум.z, 0.4); return t.фаза; },
