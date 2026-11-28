@@ -16,5 +16,14 @@
   "differentHeights": true,
   "redCar": true,
   "automaticDrive": true,
-  "automaticExit": true
+  "automaticExit": true,
+  "speechSetting": {
+    "familySetting": true,
+    "guideSetting": true,
+    "immediateMute": true,
+    "resumeMidLine": true,
+    "noDuplicateTTS": true,
+    "endingWithSpeechOff": true,
+    "savedSetting": true
+  }
 }

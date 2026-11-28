@@ -5834,6 +5834,11 @@ const PHANTOM_FAMILY_DATA=[{"speaker":"🧍 Ты","text":"Так, я воору�
 /* Кассеты Фантомова и финальный побег: продолжение истории дома Призраковых. */
 const PhantomTapes=(()=>{
  const api={};let guide=null,hiddenWorld=[],chaseMonster=null,returnPortal=null,car=null,carWheels=[],carDoor=null,chaseLeg='house',trail=[],chaseAge=0,familyGroup=null,familyAudio=null,familyIndex=-1,familyTime=0;let layer=null,abyss=null,found=[],activeTape=null,audio=null,closeCallback=null,returnState='play',grab=null,phase=null,phaseTime=0,pendingMorph=0,retries=0,ghostsSmall=[];
+ // Записанные реплики используют ту же настройку, что и аудиосубтитры.
+ function syncStoryVoice(voice,seconds,allowed=true){if(!voice)return;const enabled=!!window.МКГолос?.вкл&&allowed;voice.muted=!enabled;if(!enabled){voice.pause();return;}try{voice.currentTime=Math.max(0,Math.min(seconds,Number.isFinite(voice.duration)?Math.max(0,voice.duration-.03):seconds));}catch(_){}window.speechSynthesis?.cancel();voice.play().catch(()=>{});}
+ function syncStoryVoices(){if(guide)syncStoryVoice(guide.voice,guide.t,!guide.blowing);if(familyAudio)syncStoryVoice(familyAudio,familyTime,phase==='family');}
+ addEventListener('mkg-change',syncStoryVoices);
+ Object.defineProperty(api,'ownsVoice',{get:()=>!!(guide&&!guide.blowing)||phase==='family'});
  const A={x:SOX+260,start:34,end:-30};const center=z=>A.x+Math.sin((A.start-z)*.09)*2.1;
  const progress=()=>{save.phantomTapes ||= {found:{},heard:{},checkpoint:false,escaped:false};save.phantomTapes.found ||= {};save.phantomTapes.heard ||= {};return save.phantomTapes;};
  const $t=id=>document.getElementById(id);
@@ -5905,7 +5910,7 @@ const PhantomTapes=(()=>{
   if(role==='boy'){mesh(g,new THREE.SphereGeometry(.32,18,10,0,Math.PI*2,0,Math.PI/2),mat(0x263c68),0,2.07,0);box(g,.42,.035,.24,mat(0x263c68),0,2.07,.25);for(let y=.8;y<1.4;y+=.18)box(g,.58,.055,.025,mat(0x9ccbdd),0,y,.29);}
   g.userData.role=role;g.userData.style='персонаж отеля';return g;
  }
- function startGuide(){if(guide||save.phantomGuideSeen||!doorOpen||state!=='play')return;save.phantomGuideSeen=true;saveNow();resetInput();state='guideScene';msgT=subT=0;$('bigMsg').style.opacity='0';hint(null);Snd.music(false);const g=familyGhost('boy',0x88d6ff);g.scale.setScalar(.64);const f=forward();g.position.set(player.x+f.x*3,.35,player.z+f.z*3);g.rotation.y=Math.atan2(player.x-g.position.x,player.z-g.position.z);world.add(g);const light=new THREE.PointLight(0x8ddfff,2.8,6);g.add(light);const voice=new Audio(PHANTOM_GUIDE_DATA.audio);voice.volume=.8;voice.play().catch(()=>{});guide={mesh:g,voice,t:0,blowing:false,blowT:0,previousTool:tool,x:g.position.x,z:g.position.z};if(viewModel)viewModel.visible=false;say('👻 Юный Фантомов','Привет! Я из семьи Фантомовых. Я буду вашим проводником.',30);}
+ function startGuide(){if(guide||save.phantomGuideSeen||!doorOpen||state!=='play')return;save.phantomGuideSeen=true;saveNow();resetInput();state='guideScene';msgT=subT=0;$('bigMsg').style.opacity='0';hint(null);Snd.music(false);const g=familyGhost('boy',0x88d6ff);g.scale.setScalar(.64);const f=forward();g.position.set(player.x+f.x*3,.35,player.z+f.z*3);g.rotation.y=Math.atan2(player.x-g.position.x,player.z-g.position.z);world.add(g);const light=new THREE.PointLight(0x8ddfff,2.8,6);g.add(light);const voice=new Audio(PHANTOM_GUIDE_DATA.audio);voice.volume=.8;voice.onloadedmetadata=syncStoryVoices;guide={mesh:g,voice,t:0,blowing:false,blowT:0,previousTool:tool,x:g.position.x,z:g.position.z};syncStoryVoices();if(viewModel)viewModel.visible=false;say('👻 Юный Фантомов','Привет! Я из семьи Фантомовых. Я буду вашим проводником.',30);}
  function interruptGuide(){if(!guide||guide.blowing)return;guide.voice.pause();guide.blowing=true;guide.blowT=0;tool='blower';mode='blow';Snd.motor('blow');say('🧍 Ты','Призрак! Сейчас я тебя сдую!',3);}
  function updateGuide(dt){if(!guide)return;guide.t+=dt;if(!guide.blowing){guide.mesh.position.y=.35+Math.sin(guide.t*2)*.08;if(guide.t>3&&guide.t<6)say('👻 Юный Фантомов','Прежде чем вы начнёте исследовать поместье, нужно выбрать правильную дверь.',.4);if(guide.t>=6&&guide.t<10)say('👻 Юный Фантомов','Дверь слева ведёт в гараж, дверь справа — в кухню. Вам решать, куда…',.4);if(Math.max(guide.t,guide.voice.currentTime)>PHANTOM_GUIDE_DATA.duration*.86)interruptGuide();return;}
   guide.blowT+=dt;const f=forward();guide.mesh.position.x=guide.x+f.x*guide.blowT*7;guide.mesh.position.z=guide.z+f.z*guide.blowT*7;guide.mesh.position.y=.35+guide.blowT*.6;guide.mesh.rotation.z+=dt*3;guide.mesh.scale.setScalar(Math.max(.02,.64-guide.blowT*.25));time+=dt;updateViewModel(dt,0);if(Math.random()<.6)puff(player.x+f.x*(1+guide.blowT),1.2,player.z+f.z*(1+guide.blowT),0xc9edff);updatePuffs(dt);
@@ -5930,8 +5935,8 @@ const PhantomTapes=(()=>{
  function finish(){api.beginChase();}
  api.chaseInteract=()=>{if(phase!=='chase'||chaseLeg!=='home'||Math.hypot(player.x-car.position.x,player.z-car.position.z)>3.9)return false;resetInput();phase='drive';state='phantomDrive';phaseTime=0;near.classList.add('pt-hidden');hint(null);quiet.textContent='Мотор завёлся. Машина едет сама.';if(viewModel)viewModel.visible=false;Snd.music(false);Snd.tone(65,6.5,'sawtooth',.06,130);task='🚗 Прочь от поместья!';updateHud();return true;};
  function showFinalCard(){phase='ended';state='phantomEnd';quiet.classList.add('pt-hidden');veil.style.opacity='0';if(chaseMonster)chaseMonster.visible=false;returnPortal.visible=false;progress().checkpoint=false;progress().escaped=true;save.stages.so7=true;saveNow();resetInput();Snd.catchWin();const p=panel('КОНЕЦ · СЕМЬЯ ФАНТОМОВЫХ');const text=document.createElement('p');text.textContent='Семья Фантомовых снова вместе. Ты вернулся из бездны и вытащил оттуда их папу. «Блин…» — только и смог сказать герой.';p.append(text);button(p,'В главное меню',()=>{modal.classList.remove('open');state='menu';showScreen('menu');$('hud').classList.add('hidden');$('cross').classList.add('hidden');},true);}
- function stopFamilyVoice(){if(familyAudio){familyAudio.onended=null;familyAudio.pause();familyAudio.removeAttribute('src');familyAudio=null;}}
- api.familyNext=()=>{if(phase!=='family')return;stopFamilyVoice();familyIndex++;familyTime=0;if(familyIndex>=PHANTOM_FAMILY_DATA.length){near.classList.add('pt-hidden');showFinalCard();return;}const line=PHANTOM_FAMILY_DATA[familyIndex];say(line.speaker,line.text,60);familyAudio=new Audio(line.audio);familyAudio.volume=.85;familyAudio.onended=api.familyNext;familyAudio.play().catch(()=>{});near.textContent='💬 Продолжить разговор · E';near.classList.remove('pt-hidden');};
+ function stopFamilyVoice(){if(familyAudio){familyAudio.onended=null;familyAudio.onloadedmetadata=null;familyAudio.pause();familyAudio.removeAttribute('src');familyAudio=null;}}
+ api.familyNext=()=>{if(phase!=='family')return;stopFamilyVoice();familyIndex++;familyTime=0;if(familyIndex>=PHANTOM_FAMILY_DATA.length){near.classList.add('pt-hidden');showFinalCard();return;}const line=PHANTOM_FAMILY_DATA[familyIndex];say(line.speaker,line.text,60);familyAudio=new Audio(line.audio);familyAudio.volume=.85;familyAudio.onended=api.familyNext;familyAudio.onloadedmetadata=syncStoryVoices;syncStoryVoices();near.textContent='💬 Продолжить разговор · E';near.classList.remove('pt-hidden');};
  function trueEnding(){phase='family';state='phantomFamily';phaseTime=0;familyIndex=-1;familyTime=0;veil.style.opacity='0';if(chaseMonster)chaseMonster.visible=false;quiet.classList.add('pt-hidden');resetInput();familyGroup=new THREE.Group();familyGroup.name='Вся семья Фантомовых';world.add(familyGroup);familyGroup.position.set(car.position.x,0,car.position.z+11);const members=[{x:-2.5,s:.66,c:0x82d4ff,role:'boy'},{x:-.85,s:.98,c:0xe7bfdc,role:'mother'},{x:.85,s:1.1,c:0xc0c9de,role:'father'},{x:2.5,s:.55,c:0xb1b4f5,role:'girl'}];
   members.forEach(member=>{const g=familyGhost(member.role,member.c);g.scale.setScalar(member.s);g.position.set(member.x,.35,0);g.rotation.y=Math.PI;familyGroup.add(g);});
   const glow=new THREE.PointLight(0xb9dcf2,5,16);glow.position.set(0,3,2);familyGroup.add(glow);camera.position.set(car.position.x,1.65,car.position.z+3.2);camera.lookAt(car.position.x,1.5,car.position.z+11);task='👻 Семья Фантомовых';updateHud();if(viewModel)viewModel.visible=true;api.familyNext();
@@ -8355,7 +8360,7 @@ window.__dbg = {
   let вкл = false, темп = 1, голосRU = null, голосМуж = null, прошлое = '', прошлоеT = 0;
   try { const c = JSON.parse(localStorage.getItem(КЛЮЧ) || 'null');
     if (c) { вкл = !!c.вкл; темп = +c.темп || 1; } } catch (_) {}
-  const сохранить = () => { try { localStorage.setItem(КЛЮЧ, JSON.stringify({ вкл, темп })); } catch (_) {} };
+  const сохранить = () => { try { localStorage.setItem(КЛЮЧ, JSON.stringify({ вкл, темп })); } catch (_) {} window.dispatchEvent(new CustomEvent('mkg-change', {detail:{enabled:вкл}})); };
 
   function выбратьГолос() {
     if (!синт) return null;
@@ -8417,7 +8422,7 @@ window.__dbg = {
   const свояОзвучка = () => typeof window.speechMode === 'string';
 
   function произнести(id, п, э) {
-    if (!вкл || свояОзвучка() || !видно(э)) return;
+    if (!вкл || свояОзвучка() || !видно(э) || (id === 'subs' && window.PhantomTapes?.ownsVoice)) return;
     const ктоЭл = п.кто && $(п.кто), чтоЭл = п.что && $(п.что);
     const текст = почистить((чтоЭл ? чтоЭл : э).textContent);
     if (!текст) return;
@@ -8448,7 +8453,7 @@ window.__dbg = {
   function обновитьКнопку() { const b = $('mkg-кн'); if (b) b.textContent = вкл ? '🔊' : '🔇'; }
   function переключить() {
     вкл = !вкл; сохранить(); обновитьКнопку();
-    if (вкл) { прошлое = ''; сказать('Аудиосубти́тры включены́. Подержи́ кно́пку до́льше — там го́лоса геро́ев.', 'обычный'); }
+    if (вкл) { прошлое = ''; if (!window.PhantomTapes?.ownsVoice) сказать('Аудиосубти́тры включены́. Подержи́ кно́пку до́льше — там го́лоса геро́ев.', 'обычный'); }
     else { try { синт && синт.cancel(); } catch (_) {} }
     нарисовать();
   }
@@ -8518,7 +8523,7 @@ window.__dbg = {
 
   window.МКГолос = {
     get вкл() { return вкл; },
-    set вкл(v) { вкл = !!v; сохранить(); обновитьКнопку(); },
+    set вкл(v) { вкл = !!v; if (!вкл) { try { синт && синт.cancel(); } catch (_) {} } сохранить(); обновитьКнопку(); },
     сказать: сказать, открыть: открыть, ударения: ударения, почистить: почистить,
     роль: ктоГоворит, говорящий: говорящий, РОЛИ: РОЛИ, РЕЧЬ: РЕЧЬ,
     следить: следить, проба: проба,
