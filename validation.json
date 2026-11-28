@@ -1,0 +1,20 @@
+{
+  "passed": true,
+  "tapes": 5,
+  "realAudio": true,
+  "thunderSequence": true,
+  "turboCharge": 0.3,
+  "onlyPathRetries": true,
+  "galleryReplay": true,
+  "mobile": true,
+  "revivedMorph": true,
+  "nativeChaseRoute": true,
+  "carDeparture": true,
+  "familyEpilogue": true,
+  "blueGuide": true,
+  "humanoidFamily": true,
+  "differentHeights": true,
+  "redCar": true,
+  "automaticDrive": true,
+  "automaticExit": true
+}
