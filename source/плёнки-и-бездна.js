@@ -1,11 +1,6 @@
 /* Кассеты Фантомова и финальный побег: продолжение истории дома Призраковых. */
 const PhantomTapes=(()=>{
  const api={};let guide=null,hiddenWorld=[],chaseMonster=null,returnPortal=null,car=null,carWheels=[],carDoor=null,chaseLeg='house',trail=[],chaseAge=0,familyGroup=null,familyAudio=null,familyIndex=-1,familyTime=0;let layer=null,abyss=null,found=[],activeTape=null,audio=null,closeCallback=null,returnState='play',grab=null,phase=null,phaseTime=0,pendingMorph=0,retries=0,ghostsSmall=[];
- // Записанные реплики используют ту же настройку, что и аудиосубтитры.
- function syncStoryVoice(voice,seconds,allowed=true){if(!voice)return;const enabled=!!window.МКГолос?.вкл&&allowed;voice.muted=!enabled;if(!enabled){voice.pause();return;}try{voice.currentTime=Math.max(0,Math.min(seconds,Number.isFinite(voice.duration)?Math.max(0,voice.duration-.03):seconds));}catch(_){}window.speechSynthesis?.cancel();voice.play().catch(()=>{});}
- function syncStoryVoices(){if(guide)syncStoryVoice(guide.voice,guide.t,!guide.blowing);if(familyAudio)syncStoryVoice(familyAudio,familyTime,phase==='family');}
- addEventListener('mkg-change',syncStoryVoices);
- Object.defineProperty(api,'ownsVoice',{get:()=>!!(guide&&!guide.blowing)||phase==='family'});
  const A={x:SOX+260,start:34,end:-30};const center=z=>A.x+Math.sin((A.start-z)*.09)*2.1;
  const progress=()=>{save.phantomTapes ||= {found:{},heard:{},checkpoint:false,escaped:false};save.phantomTapes.found ||= {};save.phantomTapes.heard ||= {};return save.phantomTapes;};
  const $t=id=>document.getElementById(id);
