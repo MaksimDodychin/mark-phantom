@@ -13,6 +13,11 @@
     "creditedCreator": "Epic Mountain",
     "episode": "The Amazing Digital Circus, episode 3",
     "source": "https://soundeffects.fandom.com/wiki/File:Angel_Shrieking_Yell.wav",
-    "changes": "Loudness reduction, short fades; game gain 0.36 through master 0.55. No CC0 claim for this excerpt."
+    "changes": "Loudness reduction, short fades; game gain 0.36 through master 0.55. No CC0 claim for this excerpt.",
+    "additionalUsage": {
+      "afterAbyss": "Same verified first shriek, short 2.2-second excerpt every 6.5 seconds after opening roar; gain 0.22 through master 0.55.",
+      "cellarArrival": "Same verified first shriek, 2.4-second excerpt; gain 0.24 through master 0.55.",
+      "otherEpisodeScenes": "No separate verified recordings found; these repetitions are not claimed to be different original scene recordings."
+    }
   }
 }
