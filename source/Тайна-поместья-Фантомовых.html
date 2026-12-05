@@ -6496,6 +6496,12 @@ window.__мкИгра = {
   убрать(g) { world.remove(g); },
 };
 
+// An explicit shared link can start the requested chapter without erasing a save.
+if(new URLSearchParams(location.search).get('stage')==='so1'){
+  const chapterButton=document.createElement('button');chapterButton.className='btn';chapterButton.id='startGhostHouse';
+  chapterButton.textContent='🏰 НАЧАТЬ ДОМ ПРИЗРАКОВЫХ';chapterButton.onclick=()=>startGame('so1');
+  $('menu').prepend(chapterButton);
+}
 window.__dbg = {
   get vault3D(){return vault3D ? {open:vault3D.open,kind:vault3D.kind,rotation:vault3D.rotation,zoom:vault3D.zoom,contexts:1}:null;},
   get state(){ return state; },

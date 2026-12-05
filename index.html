@@ -156,7 +156,7 @@
   <link rel="apple-touch-icon-precomposed" sizes="180x180" href="apple-touch-icon.png">
   <meta name="msapplication-TileImage" content="icon-192.png">
   <meta name="msapplication-TileColor" content="#1b2138">
-  <script>window.__APP_VER = "bc03642dfd";</script>
+  <script>window.__APP_VER = "511d801916";</script>
 </head>
 <body>
 <div id="err"></div>
@@ -6509,6 +6509,12 @@ window.__мкИгра = {
   убрать(g) { world.remove(g); },
 };
 
+// An explicit shared link can start the requested chapter without erasing a save.
+if(new URLSearchParams(location.search).get('stage')==='so1'){
+  const chapterButton=document.createElement('button');chapterButton.className='btn';chapterButton.id='startGhostHouse';
+  chapterButton.textContent='🏰 НАЧАТЬ ДОМ ПРИЗРАКОВЫХ';chapterButton.onclick=()=>startGame('so1');
+  $('menu').prepend(chapterButton);
+}
 window.__dbg = {
   get vault3D(){return vault3D ? {open:vault3D.open,kind:vault3D.kind,rotation:vault3D.rotation,zoom:vault3D.zoom,contexts:1}:null;},
   get state(){ return state; },
