@@ -1,6 +1,11 @@
 /* Кассеты Фантомова и финальный побег: продолжение истории дома Призраковых. */
 const PhantomTapes=(()=>{
- const api={};let guide=null,hiddenWorld=[],chaseMonster=null,returnPortal=null,car=null,carWheels=[],carDoor=null,chaseLeg='house',trail=[],chaseAge=0,familyGroup=null,familyAudio=null,familyIndex=-1,familyTime=0;let layer=null,abyss=null,found=[],activeTape=null,audio=null,closeCallback=null,returnState='play',grab=null,phase=null,phaseTime=0,pendingMorph=0,retries=0,ghostsSmall=[];
+ const api={};let maria=null,mariaGreeted=false;let guide=null,hiddenWorld=[],chaseMonster=null,returnPortal=null,car=null,carWheels=[],carDoor=null,chaseLeg='house',trail=[],chaseAge=0,familyGroup=null,familyAudio=null,familyIndex=-1,familyTime=0;let layer=null,abyss=null,found=[],activeTape=null,audio=null,closeCallback=null,returnState='play',grab=null,phase=null,phaseTime=0,pendingMorph=0,retries=0,ghostsSmall=[];
+ // Записанные реплики используют ту же настройку, что и аудиосубтитры.
+ function syncStoryVoice(voice,seconds,allowed=true){if(!voice)return;const enabled=!!window.МКГолос?.вкл&&allowed;voice.muted=!enabled;if(!enabled){voice.pause();return;}try{voice.currentTime=Math.max(0,Math.min(seconds,Number.isFinite(voice.duration)?Math.max(0,voice.duration-.03):seconds));}catch(_){}window.speechSynthesis?.cancel();voice.play().catch(()=>{});}
+ function syncStoryVoices(){if(guide)syncStoryVoice(guide.voice,guide.t,!guide.blowing);if(familyAudio)syncStoryVoice(familyAudio,familyTime,phase==='family');}
+ addEventListener('mkg-change',syncStoryVoices);
+ Object.defineProperty(api,'ownsVoice',{get:()=>!!(guide&&!guide.blowing)||phase==='family'});
  const A={x:SOX+260,start:34,end:-30};const center=z=>A.x+Math.sin((A.start-z)*.09)*2.1;
  const progress=()=>{save.phantomTapes ||= {found:{},heard:{},checkpoint:false,escaped:false};save.phantomTapes.found ||= {};save.phantomTapes.heard ||= {};return save.phantomTapes;};
  const $t=id=>document.getElementById(id);
@@ -28,7 +33,7 @@ const PhantomTapes=(()=>{
   if(!options.replay&&id===1&&!so.started&&Math.abs(player.x-SOX)<30)startSo1();
   if(!options.replay&&id===2&&so.трофей?.фаза==='ожидание этапа')startSo3();
   returnState=options.returnState||(state==='tape'?'play':state);activeTape=id;closeCallback=callback;progress().found[id]=true;saveNow();resetInput();state='tape';Snd.music(false);if(document.pointerLockElement)document.exitPointerLock();
-  const p=panel(clip.title),screen=document.createElement('div');screen.className='pt-vhs';screen.textContent='▶ VHS · Ф.Б. ФАНТОМОВ';p.append(screen);
+  const p=panel(clip.title);voiceCredit(p);const screen=document.createElement('div');screen.className='pt-vhs';screen.textContent='▶ VHS · Ф.Б. ФАНТОМОВ';p.append(screen);
   const caption=document.createElement('p');caption.className='pt-caption';caption.setAttribute('aria-live','polite');caption.textContent=clip.text.split(/(?<=[.!?])\s+/)[0];p.append(caption);
   audio=new Audio(clip.audio);audio.controls=true;audio.preload='auto';audio.volume=.85;p.append(audio);
   const sentences=clip.text.match(/[^.!?]+[.!?]+|[^.!?]+$/g)||[clip.text],total=sentences.reduce((n,s)=>n+s.length,0);
@@ -38,8 +43,9 @@ const PhantomTapes=(()=>{
   const row=document.createElement('div');row.className='pt-actions';p.append(row);button(row,'Продолжить после записи',()=>closeTape(true),true);if(id<=3)button(row,'Закрыть и дослушать позже',()=>closeTape(false));
   p.querySelector('button')?.focus();
  }
+ function voiceCredit(parent){const label=document.createElement('p');label.className='pt-voice-credit';label.style.cssText='font-size:13px;color:#aab8ca;line-height:1.45';label.textContent='Голос Фёдора Борисовича Фантомова — компьютерная озвучка. Низкий голос старого охотника, паузы и шорох плёнки.';parent.append(label);}
  function archiveOpen(returnTo=state==='menu'?'menu':'play'){
-  if(!['play','menu','tape','tapeList'].includes(state))return;returnState=returnTo;resetInput();state='tapeList';Snd.music(false);const p=panel('📼 Галерея записей');let count=0;
+  if(!['play','menu','tape','tapeList'].includes(state))return;returnState=returnTo;resetInput();state='tapeList';Snd.music(false);const p=panel('📼 Галерея записей');voiceCredit(p);let count=0;
   for(const clip of PHANTOM_TAPES_DATA){if(progress().found[clip.id]){count++;button(p,clip.title,()=>play(clip.id,()=>archiveOpen(returnTo),{replay:true,returnState:returnTo}));}else{const locked=document.createElement('p');locked.textContent='🔒 Запись '+clip.id+' — ещё не найдена';p.append(locked);}}
   if(!count){const empty=document.createElement('p');empty.textContent='Найди первую видеокассету в начале погони за мышью с ключом у дома Призраковых.';p.append(empty);}
   button(p,'Закрыть галерею',()=>{modal.classList.remove('open');state=returnTo;if(state==='play'&&!api.inAbyss)Snd.music(true);});
@@ -47,8 +53,39 @@ const PhantomTapes=(()=>{
  archive.onclick=()=>archiveOpen('play');
  const galleryMenu=document.createElement('button');galleryMenu.id='phantomTapeGallery';galleryMenu.className='btn';galleryMenu.textContent='📼 Галерея записей';galleryMenu.onclick=()=>archiveOpen('menu');$('menu').append(galleryMenu);
  function cassette(id,x,z,title){const g=new THREE.Group();g.position.set(x,.72,z);layer.add(g);g.name='phantom-tape-'+id;const plastic=mat(0x242830),paper=mat(0xd7cba8),reel=mat(0x888b89);box(g,.78,.15,.50,plastic,0,0,0);box(g,.64,.014,.34,paper,0,.082,0);for(const s of [-1,1]){const r=mesh(g,new THREE.TorusGeometry(.10,.027,8,18),reel,s*.18,.10,0);r.rotation.x=Math.PI/2;}const glow=new THREE.PointLight(0xa3d5d9,1.6,4);glow.position.y=.45;g.add(glow);const marker=phSign(layer,'КАССЕТА '+id,title,x,1.65,z,2.4,.65);found.push({id,x,z,mesh:g,marker});}
- function corpse(){const c=ПОГРЕБ_МОРФА,body=new THREE.Group();body.name='Останки Фёдора Борисовича';body.position.set(c.x+3,.25,c.z-5.7);body.rotation.y=-.65;layer.add(body);const coat=mat(0x3e3d35),skin=mat(0xa7a697),dark=mat(0x25252a);box(body,.65,.30,1.12,coat,0,.15,0);ball(body,.24,skin,0,.23,-.82);for(const sign of [-1,1]){const arm=box(body,.16,.15,.78,coat,sign*.43,.12,.12);arm.rotation.y=sign*.28;box(body,.21,.20,.83,dark,sign*.19,.10,1.00);}const hat=mesh(body,new THREE.CylinderGeometry(.34,.34,.06,20),dark,0,.34,-.84);hat.rotation.x=.2;phSign(layer,'Ф.Б. ФАНТОМОВ','Рядом лежит пылесос',c.x+3,1.4,c.z-6.5,3.2,.8);}
- api.build=()=>{if(layer)layer.removeFromParent();layer=new THREE.Group();layer.name='phantom-cassettes-and-corpse';world.add(layer);found=[];cassette(1,SOX-3.4,SOZ+13.5,'Охотник');cassette(2,SOX-3.8,so.трофей.z+4.5,'Предупреждение');cassette(3,ПОГРЕБ_МОРФА.x-3.2,ПОГРЕБ_МОРФА.z-5,'Последнее признание');corpse();};
+ function corpse(){
+  const c=ПОГРЕБ_МОРФА,body=new THREE.Group();body.name='Останки Фёдора Борисовича';body.userData.withered=true;body.position.set(c.x+3,0,c.z-5.7);body.rotation.y=-.65;layer.add(body);
+  const coat=mat(0x373b34),seam=mat(0x555849),skin=mat(0xaaa18b),bone=mat(0xbcb099),dark=mat(0x11151a),shirt=mat(0x8e8a70);
+  function limb(parent,a,b,r,m){const A=new THREE.Vector3(...a),B=new THREE.Vector3(...b),v=B.clone().sub(A),o=mesh(parent,new THREE.CylinderGeometry(r*.78,r,v.length(),10),m,...A.clone().add(B).multiplyScalar(.5).toArray());o.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),v.normalize());return o;}
+  const chest=new THREE.Group();chest.position.set(0,.82,.04);chest.rotation.set(-.2,0,-.12);body.add(chest);
+  mesh(chest,new THREE.CylinderGeometry(.31,.38,.72,12),coat,0,0,0).scale.z=.65;
+  const vest=box(chest,.34,.58,.055,shirt,0,.03,.225);vest.rotation.z=.08;
+  for(const sign of [-1,1]){const lapel=box(chest,.15,.46,.05,seam,sign*.20,.13,.245);lapel.rotation.z=sign*.25;for(let i=0;i<5;i++){const rag=mesh(chest,new THREE.ConeGeometry(.047,.23+(i%2)*.07,3),coat,sign*(.08+i*.06),-.43,.12);rag.rotation.z=Math.PI;}}
+  for(let i=0;i<3;i++)ball(chest,.027,dark,.06,.17-i*.16,.28);
+  limb(body,[0,1.08,.04],[.06,1.28,.13],.10,bone);
+  const head=new THREE.Group();head.name='Иссохшее лицо Фантомова';head.position.set(.10,1.48,.21);head.rotation.set(.24,.18,-.25);body.add(head);
+  ball(head,.27,skin,0,0,0).scale.set(.91,1.13,.86);
+  for(const sign of [-1,1]){ball(head,.106,dark,sign*.105,.035,.205).scale.set(1,1.1,.4);const brow=box(head,.19,.052,.09,bone,sign*.11,.135,.205);brow.rotation.z=sign*.18;ball(head,.065,bone,sign*.18,-.10,.14).scale.set(.8,.7,1);}
+  const nose=mesh(head,new THREE.ConeGeometry(.045,.11,3),dark,0,-.055,.24);nose.rotation.z=Math.PI;
+  ball(head,.105,dark,.02,-.18,.18).scale.set(1.05,.8,.35);
+  const jaw=mesh(head,new THREE.TorusGeometry(.105,.036,7,18,Math.PI),bone,.02,-.18,.19);jaw.rotation.z=Math.PI;jaw.rotation.x=.25;
+  for(let i=0;i<5;i++)box(head,.025,.039,.025,bone,-.055+i*.034,-.142,.232);
+  for(const sign of [-1,1]){const x=sign*.33;limb(body,[x,1.04,.02],[sign*.47,.55,.16],.105,coat);limb(body,[sign*.47,.55,.16],[sign*.37,.34,.54],.07,seam);ball(body,.076,skin,sign*.36,.32,.56).scale.set(1,.5,1.3);for(let i=0;i<4;i++){const xx=sign*.36+(i-1.5)*.032;limb(body,[xx,.32,.58],[xx+sign*.025,.29,.72+(i%2)*.025],.013,bone);}
+   limb(body,[sign*.18,.49,.11],[sign*.29,.22,.85],.14,coat);limb(body,[sign*.29,.22,.85],[sign*.37,.15,1.43],.105,seam);const shoe=ball(body,.15,dark,sign*.39,.13,1.55);shoe.scale.set(.9,.65,1.7);}
+  const hat=new THREE.Group();hat.position.set(.82,.11,.44);hat.rotation.set(.1,.4,-.23);body.add(hat);mesh(hat,new THREE.CylinderGeometry(.30,.34,.21,20),coat,0,.13,0);mesh(hat,new THREE.CylinderGeometry(.43,.43,.045,20),dark,0,.03,0);
+  const webMat=new THREE.LineBasicMaterial({color:0xb8c1be,transparent:true,opacity:.35});const points=[];for(let i=0;i<7;i++){const y=.25+i*.18;points.push(new THREE.Vector3(-.72,y,-.13),new THREE.Vector3(.58,y+.27,.14));}body.add(new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(points),webMat));
+  const cold=new THREE.PointLight(0x9cb7bf,1.3,4.2);cold.position.set(-.7,1.8,.9);body.add(cold);
+  phSign(layer,'Ф.Б. ФАНТОМОВ','Рядом лежит пылесос',c.x+3,2.4,c.z-6.5,3.2,.65);
+ }
+
+ function cellarBarrels(){
+  const c=ПОГРЕБ_МОРФА;
+  for(const [x,z,turn] of [[c.x-10,c.z-7,.18],[c.x+10,c.z-5,-.25]]){
+    const {obj:g}=makeFurniture('бочка',1.65,2.1,1.65);g.name='Старая бочка в погребе';g.position.set(x,0,z);g.rotation.y=turn;layer.add(g);
+    const plug=mesh(g,new THREE.CylinderGeometry(.10,.12,.12,12),mat(0x392919),0,1.02,.85);plug.rotation.x=Math.PI/2;
+  }
+ }
+ api.build=()=>{if(layer)layer.removeFromParent();layer=new THREE.Group();layer.name='phantom-cassettes-and-corpse';world.add(layer);found=[];cassette(1,SOX-3.4,SOZ+13.5,'Охотник');cassette(2,SOX-3.8,so.трофей.z+4.5,'Предупреждение');cassette(3,ПОГРЕБ_МОРФА.x-3.2,ПОГРЕБ_МОРФА.z-5,'Последнее признание');corpse();cellarBarrels();};
  function available(t){if(t.id===1)return so.started||Math.abs(player.x-SOX)<30&&player.z>SOZ-9;if(t.id===2)return !!save.stages.so2&&so.трофей&&!['погреб','прилёт','бой'].includes(so.трофей.фаза);return so.трофей&&['погреб','прилёт','бой'].includes(so.трофей.фаза);}
  function nearby(){return found.filter(available).filter(t=>Math.hypot(t.x-player.x,t.z-player.z)<2.8).sort((a,b)=>Math.hypot(a.x-player.x,a.z-player.z)-Math.hypot(b.x-player.x,b.z-player.z))[0];}
  api.interact=()=>{if(api.inChase)return api.chaseInteract();const tape=nearby();if(tape){play(tape.id,tape.id===2?()=>{if(['ждём','смотрю','ожидание этапа'].includes(so.трофей.фаза)){so.трофей.увиден=true;трофейГрохот();}}:null);return true;}
@@ -59,7 +96,7 @@ const PhantomTapes=(()=>{
  };
  function hand(sign){const g=new THREE.Group();g.userData.sign=sign;const m=new THREE.MeshBasicMaterial({color:0x677e91,transparent:true,opacity:.88});box(g,.48,.16,.68,m,0,0,0);for(let i=0;i<4;i++){const finger=box(g,.085,.11,.55,m,(i-1.5)*.12,.045,-.53);finger.rotation.x=.4+i*.06;}const thumb=box(g,.22,.14,.42,m,-sign*.35,0,-.17);thumb.rotation.y=sign*.55;return g;}
  function beginGrab(){msgT=subT=0;$('bigMsg').style.opacity='0';$('subs').classList.add('hidden');hint(null);resetInput();state='phantomTrap';phase='grab';phaseTime=0;grab=new THREE.Group();camera.add(grab);if(!camera.parent)scene.add(camera);for(const sign of [-1,1])grab.add(hand(sign));const portal=mesh(grab,new THREE.TorusGeometry(1.5,.11,12,48),new THREE.MeshBasicMaterial({color:0x8164cd}),0,0,-3.3);portal.name='phantom-grab-portal';mesh(grab,new THREE.CircleGeometry(1.43,48),new THREE.MeshBasicMaterial({color:0x0c0718}),0,0,-3.31);Snd.noise(2,.15,410,1);Snd.tone(60,2.3,'sine',.22,26);}
- api.onMorfCaptured=()=>{pendingMorph=0;so.морф=null;mode=null;Snd.suckOff();task='📼 Из контейнера доносится новая запись…';updateHud();play(4,beginGrab);};
+ api.onMorfCaptured=()=>{if(phase==='relief')return;pendingMorph=0;so.морф=null;resetInput();Snd.music(false);phase='relief';phaseTime=0;state='phantomRelief';task='Морф пойман. Можно перевести дух…';say('🧍 Ты','Фух, не так уж всё и плохо.',5);updateHud();};
  // Каркас персонажей отеля: отдельная голова, одежда, плечи, кисти и призрачный хвост.
  function familyGhost(role,color){const g=new THREE.Group(),skin=phSpectral(new THREE.MeshStandardMaterial({color,emissive:color,emissiveIntensity:.75,transparent:true,opacity:.65,roughness:.4,depthWrite:false,side:THREE.DoubleSide})),dark=mat(0x182131),hair=mat(role==='father'?0x615852:0x443850),cloth=mat({father:0x48584c,mother:0x695786,boy:0x346e9b,girl:0x9b617e,soul:0x45536b}[role]);const w=role==='father'?.45:.35;
   mesh(g,new THREE.LatheGeometry([[0,-.16],[.14,-.04],[.27,.25],[w,.66]].map(([r,y])=>new THREE.Vector2(r,y)),24),skin);
@@ -72,12 +109,37 @@ const PhantomTapes=(()=>{
   if(role==='boy'){mesh(g,new THREE.SphereGeometry(.32,18,10,0,Math.PI*2,0,Math.PI/2),mat(0x263c68),0,2.07,0);box(g,.42,.035,.24,mat(0x263c68),0,2.07,.25);for(let y=.8;y<1.4;y+=.18)box(g,.58,.055,.025,mat(0x9ccbdd),0,y,.29);}
   g.userData.role=role;g.userData.style='персонаж отеля';return g;
  }
- function startGuide(){if(guide||save.phantomGuideSeen||!doorOpen||state!=='play')return;save.phantomGuideSeen=true;saveNow();resetInput();state='guideScene';msgT=subT=0;$('bigMsg').style.opacity='0';hint(null);Snd.music(false);const g=familyGhost('boy',0x88d6ff);g.scale.setScalar(.64);const f=forward();g.position.set(player.x+f.x*3,.35,player.z+f.z*3);g.rotation.y=Math.atan2(player.x-g.position.x,player.z-g.position.z);world.add(g);const light=new THREE.PointLight(0x8ddfff,2.8,6);g.add(light);const voice=new Audio(PHANTOM_GUIDE_DATA.audio);voice.volume=.8;voice.onloadedmetadata=syncStoryVoices;guide={mesh:g,voice,t:0,blowing:false,blowT:0,previousTool:tool,x:g.position.x,z:g.position.z};syncStoryVoices();if(viewModel)viewModel.visible=false;say('👻 Юный Фантомов','Привет! Я из семьи Фантомовых. Я буду вашим проводником.',30);}
+ function startGuide(){if(guide||save.phantomGuideSeen||!doorOpen||state!=='play')return;save.phantomGuideSeen=true;saveNow();resetInput();state='guideScene';msgT=subT=0;$('bigMsg').style.opacity='0';hint(null);Snd.music(false);const g=familyGhost('boy',0x88d6ff);g.scale.setScalar(.64);const f=forward();g.position.set(player.x+f.x*3,.35,player.z+f.z*3);g.rotation.y=Math.atan2(player.x-g.position.x,player.z-g.position.z);world.add(g);const light=new THREE.PointLight(0x8ddfff,2.8,6);g.add(light);const voice=new Audio(PHANTOM_GUIDE_DATA.audio);voice.volume=.8;voice.onloadedmetadata=syncStoryVoices;guide={mesh:g,voice,t:0,blowing:false,blowT:0,previousTool:tool,x:g.position.x,z:g.position.z};syncStoryVoices();if(viewModel)viewModel.visible=false;say('👻 Тимофей Фантомов','Привет! Я из семьи Фантомовых. Я буду вашим проводником.',30);}
  function interruptGuide(){if(!guide||guide.blowing)return;guide.voice.pause();guide.blowing=true;guide.blowT=0;tool='blower';mode='blow';Snd.motor('blow');say('🧍 Ты','Призрак! Сейчас я тебя сдую!',3);}
- function updateGuide(dt){if(!guide)return;guide.t+=dt;if(!guide.blowing){guide.mesh.position.y=.35+Math.sin(guide.t*2)*.08;if(guide.t>3&&guide.t<6)say('👻 Юный Фантомов','Прежде чем вы начнёте исследовать поместье, нужно выбрать правильную дверь.',.4);if(guide.t>=6&&guide.t<10)say('👻 Юный Фантомов','Дверь слева ведёт в гараж, дверь справа — в кухню. Вам решать, куда…',.4);if(Math.max(guide.t,guide.voice.currentTime)>PHANTOM_GUIDE_DATA.duration*.86)interruptGuide();return;}
+ function updateGuide(dt){if(!guide)return;guide.t+=dt;if(!guide.blowing){guide.mesh.position.y=.35+Math.sin(guide.t*2)*.08;if(guide.t>3&&guide.t<6)say('👻 Тимофей Фантомов','Прежде чем вы начнёте исследовать поместье, нужно выбрать правильную дверь.',.4);if(guide.t>=6&&guide.t<10)say('👻 Тимофей Фантомов','Дверь слева ведёт в гараж, дверь справа — в кухню. Вам решать, куда…',.4);if(Math.max(guide.t,guide.voice.currentTime)>PHANTOM_GUIDE_DATA.duration*.86)interruptGuide();return;}
   guide.blowT+=dt;const f=forward();guide.mesh.position.x=guide.x+f.x*guide.blowT*7;guide.mesh.position.z=guide.z+f.z*guide.blowT*7;guide.mesh.position.y=.35+guide.blowT*.6;guide.mesh.rotation.z+=dt*3;guide.mesh.scale.setScalar(Math.max(.02,.64-guide.blowT*.25));time+=dt;updateViewModel(dt,0);if(Math.random()<.6)puff(player.x+f.x*(1+guide.blowT),1.2,player.z+f.z*(1+guide.blowT),0xc9edff);updatePuffs(dt);
   if(guide.blowT>1.8){world.remove(guide.mesh);tool=guide.previousTool;guide.voice.pause();guide=null;mode=null;Snd.motor(null);state='play';Snd.music(true);resetInput();say('🧍 Ты','Он что-то говорил про двери… Ладно, осмотрюсь сам.',5);updateHud();}}
  api.startGuide=startGuide;api.interruptGuide=interruptGuide;
+ // Мария — дружелюбный член семьи, а не противник для пылесоса.
+ function buildMaria(){
+  const dining=new THREE.Group();dining.name='Кухня — стол семьи Фантомовых';world.add(dining);
+  function furniture(label,x,z,w,h,d,angle=0){const {obj}=makeFurniture(label,w,h,d);obj.position.set(x,0,z);obj.rotation.y=angle;dining.add(obj);return obj;}
+  furniture('стол',22,-12,3.2,1.02,1.8);
+  furniture('стул',22,-13.45,1.05,1.65,1.05);
+  furniture('стул',22,-10.55,1.05,1.65,1.05,Math.PI);
+  furniture('стул',19.85,-12,1.05,1.65,1.05,Math.PI/2);
+  furniture('стул',24.15,-12,1.05,1.65,1.05,-Math.PI/2);
+  walls.push({x1:20.4,z1:-12.85,x2:23.6,z2:-12.85},{x1:20.4,z1:-11.15,x2:23.6,z2:-11.15});
+  const g=familyGhost('mother',0xe7bfdc);g.name='Мария Фантомова';g.userData.friendly=true;g.userData.seated=true;
+  for(const part of g.children){if(part.position.y>1)part.position.y-=.40;else if(part.geometry?.type==='ConeGeometry'){part.position.y-=.13;part.position.z+=.13;part.scale.z=1.3;}}
+  for(const sign of [-1,1]){g.userData['arm'+sign].rotation.x=-1.05;g.userData['arm'+sign].rotation.z=sign*.08;}
+  g.position.set(22,.10,-13.45);dining.add(g);maria=g;
+  const light=new THREE.PointLight(0xe7bfdc,1.8,7);light.position.set(22,2.4,-12);dining.add(light);
+  phSign(dining,'МАРИЯ ФАНТОМОВА','Жена Фёдора Борисовича',22,2.75,-13.65,3.5,.65);
+ }
+ function updateMaria(dt){
+  if(!maria)return;maria.position.y=.10+Math.sin(time*1.35)*.015;
+  if(state==='play'&&!phase&&Math.hypot(player.x-22,player.z+13.45)<4.4&&!mariaGreeted){
+   mariaGreeted=true;say('👻 Мария Фантомова','Здравствуй. Я Мария, жена Фёдора Борисовича Фантомова. А юного призрака, которого ты встретил у входа, зовут Тимофей. Присаживайся за наш стол.',12);
+  }
+ }
+ api.getFamily=()=>({boy:'Тимофей Фантомов',mother:'Мария Фантомова',seated:!!maria?.userData.seated,friendly:!!maria?.userData.friendly,position:maria?.position.toArray(),greeted:mariaGreeted});
+
  function ghostSmall(g,x,z,index){const group=new THREE.Group();group.position.set(x,.45,z);group.userData.home=[x,z];g.add(group);const child=familyGhost(index%3===0?'boy':index%3===1?'girl':'soul',index%2?0x83b5d4:0xb4b2e1);child.scale.setScalar(.37+(index%4)*.065);child.rotation.y=index%2?Math.PI/2:-Math.PI/2;group.add(child);ghostsSmall.push(group);}
  function buildAbyss(){if(abyss)return;abyss=new THREE.Group();abyss.name='phantom-final-abyss';world.add(abyss);const stone=mat(0x323848),edge=new THREE.MeshBasicMaterial({color:0x617f9b}),light=new THREE.HemisphereLight(0x8aabd8,0x101121,.58);abyss.add(light);
   for(let i=0;i<22;i++){const z=A.start-i*3;box(abyss,4.7,.25,3.3,stone,center(z),-.15,z);for(const sign of [-1,1]){box(abyss,.10,.035,2.4,edge,center(z)+sign*2.12,.015,z);if(i%2===0)ghostSmall(abyss,center(z)+sign*(3.2+(i%3)*.3),z,i);}}
@@ -92,10 +154,10 @@ const PhantomTapes=(()=>{
  function mouthMonster(){const g=new THREE.Group();g.name='Возродившийся Морф с огромной пастью';const body=makeGhostMesh(0xaaa0bc);for(const child of [...body.children]){if(child.isMesh&&[0x080a10,0xe6faff].includes(child.material?.color?.getHex()))body.remove(child);}body.scale.setScalar(3.2);g.add(body);const dark=new THREE.MeshBasicMaterial({color:0x100c1d}),gum=new THREE.MeshBasicMaterial({color:0x59405e}),ivory=mat(0xe7dfcb);const hole=ball(g,1.13,dark,0,1.65,-1.64);hole.scale.set(1,.86,.18);const rim=mesh(g,new THREE.TorusGeometry(1.08,.11,12,36),gum,0,1.65,-1.78);rim.scale.y=.88;
   for(let i=0;i<9;i++){const x=(i-4)*.205,v=Math.sqrt(Math.max(0,1-(x/1.04)**2));for(const sign of [-1,1]){const tooth=mesh(g,new THREE.ConeGeometry(.08,.37,10),ivory,x,1.65+sign*.75*v,-1.87);if(sign>0)tooth.rotation.z=Math.PI;}}
   for(const sign of [-1,1]){ball(g,.18,new THREE.MeshBasicMaterial({color:0xe7b5cf}),sign*.52,2.98,-1.12);ball(g,.075,dark,sign*.52,2.98,-1.28);}return g;}
- function resetChase(){resetInput();phase='chase';state='phantomChase';hint(null);phaseTime=0;chaseAge=0;chaseLeg='house';trail=[];player.x=SOX;player.z=SOZ-34;player.y=CFG.eye;player.yaw=Math.PI;player.pitch=-.05;границы={x1:SOX-33,x2:SOX+33,z1:SOZ-53,z2:SOZ+28};chaseMonster.position.set(SOX,0,SOZ-47);chaseMonster.rotation.y=Math.PI;chaseMonster.visible=true;returnPortal.visible=true;veil.style.opacity='0';quiet.classList.remove('pt-hidden');quiet.textContent='МОРФ ОЖИЛ · Найди выход из дома, затем беги в светящуюся арку!';task='🚪 Беги к парадной двери дома Призраковых!';msgT=subT=0;$('bigMsg').style.opacity=0;$('subs').classList.add('hidden');updateHud();}
- api.beginChase=()=>{restoreWorld();if(abyss)abyss.visible=false;progress().checkpoint='chase';save.stages.so6=true;saveNow();phase='chase';buildCar();buildReturnPortal();if(chaseMonster)chaseMonster.removeFromParent();chaseMonster=mouthMonster();world.add(chaseMonster);so.открыта=true;so.дверь.mesh.rotation.y=1.2;so.дверь.mesh.position.x=SOX+1.8;scene.background.setHex(0x0c1526);scene.fog.density=.016;renderer.toneMappingExposure=1.12;resetChase();Snd.music(true,'boss');Snd.ghostMoan();Snd.tone(78,1.8,'sawtooth',.18,36);say('🧍 Ты','Хоть бы раз исследовать какой-нибудь дом, чтобы потом ни от кого не убегать!',7);};
+ function resetChase(){stopMorphRoar();resetInput();phase='chase';state='phantomChase';hint(null);phaseTime=0;chaseAge=0;chaseLeg='house';trail=[];player.x=SOX;player.z=SOZ-34;player.y=CFG.eye;player.yaw=Math.PI;player.pitch=-.05;границы={x1:SOX-33,x2:SOX+33,z1:SOZ-53,z2:SOZ+28};chaseMonster.position.set(SOX,0,SOZ-47);chaseMonster.rotation.y=Math.PI;chaseMonster.visible=true;returnPortal.visible=true;veil.style.opacity='0';quiet.classList.remove('pt-hidden');quiet.textContent='МОРФ ОЖИЛ · Найди выход из дома, затем беги в светящуюся арку!';task='🚪 Беги к парадной двери дома Призраковых!';msgT=subT=0;$('bigMsg').style.opacity=0;$('subs').classList.add('hidden');updateHud();}
+ api.beginChase=()=>{restoreWorld();if(abyss)abyss.visible=false;progress().checkpoint='chase';save.stages.so6=true;saveNow();phase='chase';buildCar();buildReturnPortal();if(chaseMonster)chaseMonster.removeFromParent();chaseMonster=mouthMonster();world.add(chaseMonster);so.открыта=true;so.дверь.mesh.rotation.y=1.2;so.дверь.mesh.position.x=SOX+1.8;scene.background.setHex(0x0c1526);scene.fog.density=.016;renderer.toneMappingExposure=1.12;resetChase();Snd.music(true,'boss');playMorphRoar(chaseMonster,()=>phase==='chase'&&state==='phantomChase');say('🧍 Ты','Хоть бы раз исследовать какой-нибудь дом, чтобы потом ни от кого не убегать!',7);};
  function finish(){api.beginChase();}
- api.chaseInteract=()=>{if(phase!=='chase'||chaseLeg!=='home'||Math.hypot(player.x-car.position.x,player.z-car.position.z)>3.9)return false;resetInput();phase='drive';state='phantomDrive';phaseTime=0;near.classList.add('pt-hidden');hint(null);quiet.textContent='Мотор завёлся. Машина едет сама.';if(viewModel)viewModel.visible=false;Snd.music(false);Snd.tone(65,6.5,'sawtooth',.06,130);task='🚗 Прочь от поместья!';updateHud();return true;};
+ api.chaseInteract=()=>{if(phase!=='chase'||chaseLeg!=='home'||Math.hypot(player.x-car.position.x,player.z-car.position.z)>3.9)return false;stopMorphRoar();resetInput();phase='drive';state='phantomDrive';phaseTime=0;near.classList.add('pt-hidden');hint(null);quiet.textContent='Мотор завёлся. Машина едет сама.';if(viewModel)viewModel.visible=false;Snd.music(false);Snd.tone(65,6.5,'sawtooth',.06,130);task='🚗 Прочь от поместья!';updateHud();return true;};
  function showFinalCard(){phase='ended';state='phantomEnd';quiet.classList.add('pt-hidden');veil.style.opacity='0';if(chaseMonster)chaseMonster.visible=false;returnPortal.visible=false;progress().checkpoint=false;progress().escaped=true;save.stages.so7=true;saveNow();resetInput();Snd.catchWin();const p=panel('КОНЕЦ · СЕМЬЯ ФАНТОМОВЫХ');const text=document.createElement('p');text.textContent='Семья Фантомовых снова вместе. Ты вернулся из бездны и вытащил оттуда их папу. «Блин…» — только и смог сказать герой.';p.append(text);button(p,'В главное меню',()=>{modal.classList.remove('open');state='menu';showScreen('menu');$('hud').classList.add('hidden');$('cross').classList.add('hidden');},true);}
  function stopFamilyVoice(){if(familyAudio){familyAudio.onended=null;familyAudio.onloadedmetadata=null;familyAudio.pause();familyAudio.removeAttribute('src');familyAudio=null;}}
  api.familyNext=()=>{if(phase!=='family')return;stopFamilyVoice();familyIndex++;familyTime=0;if(familyIndex>=PHANTOM_FAMILY_DATA.length){near.classList.add('pt-hidden');showFinalCard();return;}const line=PHANTOM_FAMILY_DATA[familyIndex];say(line.speaker,line.text,60);familyAudio=new Audio(line.audio);familyAudio.volume=.85;familyAudio.onended=api.familyNext;familyAudio.onloadedmetadata=syncStoryVoices;syncStoryVoices();near.textContent='💬 Продолжить разговор · E';near.classList.remove('pt-hidden');};
@@ -117,8 +179,10 @@ const PhantomTapes=(()=>{
  Object.defineProperty(api,'canWalk',{get:()=>phase==='abyss'});
  Object.defineProperty(api,'inAbyss',{get:()=>phase==='abyss'||phase==='possession'});
  api.walkSpeed=run=>api.inAbyss?(run?4.0:1.28):null;
- api.reset=()=>{stopFamilyVoice();if(familyGroup){familyGroup.removeFromParent();familyGroup=null;}restoreWorld();if(chaseMonster)chaseMonster.visible=false;if(returnPortal)returnPortal.visible=false;if(car)car.position.set(-10,0,38);if(carDoor)carDoor.rotation.y=0;if(guide){guide.voice.pause();world.remove(guide.mesh);tool=guide.previousTool;guide=null;}stopAudio();activeTape=null;closeCallback=null;modal.classList.remove('open');phase=null;phaseTime=0;pendingMorph=0;quiet.classList.add('pt-hidden');veil.style.opacity='0';if(abyss)abyss.visible=false;if(grab){grab.removeFromParent();grab=null;}};
+ api.reset=()=>{stopMorphRoar();mariaGreeted=false;stopFamilyVoice();if(familyGroup){familyGroup.removeFromParent();familyGroup=null;}restoreWorld();if(chaseMonster)chaseMonster.visible=false;if(returnPortal)returnPortal.visible=false;if(car)car.position.set(-10,0,38);if(carDoor)carDoor.rotation.y=0;if(guide){guide.voice.pause();world.remove(guide.mesh);tool=guide.previousTool;guide=null;}stopAudio();activeTape=null;closeCallback=null;modal.classList.remove('open');phase=null;phaseTime=0;pendingMorph=0;quiet.classList.add('pt-hidden');veil.style.opacity='0';if(abyss)abyss.visible=false;if(grab){grab.removeFromParent();grab=null;}};
  api.update=dt=>{
+  updateMaria(dt);
+  if(phase==='relief'){phaseTime+=dt;if(phaseTime>=4.2){phase=null;state='play';task='📼 Из контейнера доносится новая запись…';updateHud();play(4,beginGrab);}return;}
   if(state==='play'&&!save.phantomGuideSeen&&doorOpen&&Math.abs(player.x)<3&&player.z<6&&player.z>-3)startGuide();
   if(state==='guideScene'){updateGuide(dt);return;}
   if(phase==='chase'&&state==='phantomChase'){updateChase(dt);return;}
@@ -138,5 +202,5 @@ const PhantomTapes=(()=>{
   if(player.z<A.end+2.1&&Math.abs(player.x-center(A.end))<1.7)finish();
  };
  api.play=play;api.buildCar=buildCar;api.completeTape=()=>closeTape(true);api.beginTrap=beginGrab;api.possession=possession;api.finish=finish;api.teleportToTape=id=>{const t=found.find(t=>t.id===id);if(t){player.x=t.x;player.z=t.z+1;}};
- api.build();buildCar();window.PhantomTapes=api;return api;
+ api.build();buildCar();buildMaria();window.PhantomTapes=api;return api;
 })();
