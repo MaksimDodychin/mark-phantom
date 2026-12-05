@@ -1,0 +1,18 @@
+{
+  "roar": {
+    "base": "Deep Monster Roar",
+    "author": "trazzz123",
+    "license": "CC0",
+    "url": "https://opengameart.org/content/cc0-deep-monster-roar",
+    "changes": "Short low-pass growls with gentle fades and peak limiting; separate quiet gain and pauses during pursuit.",
+    "episodeAudioUsed": false,
+    "usage": "Short quieter growls during the cellar chase, stopping on exit."
+  },
+  "headShriek": {
+    "title": "Angel Shrieking Yell",
+    "creditedCreator": "Epic Mountain",
+    "episode": "The Amazing Digital Circus, episode 3",
+    "source": "https://soundeffects.fandom.com/wiki/File:Angel_Shrieking_Yell.wav",
+    "changes": "Loudness reduction, short fades; game gain 0.36 through master 0.55. No CC0 claim for this excerpt."
+  }
+}

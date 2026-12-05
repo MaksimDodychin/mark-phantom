@@ -43,7 +43,7 @@ const PhantomTapes=(()=>{
   const row=document.createElement('div');row.className='pt-actions';p.append(row);button(row,'Продолжить после записи',()=>closeTape(true),true);if(id<=3)button(row,'Закрыть и дослушать позже',()=>closeTape(false));
   p.querySelector('button')?.focus();
  }
- function voiceCredit(parent){const label=document.createElement('p');label.className='pt-voice-credit';label.style.cssText='font-size:13px;color:#aab8ca;line-height:1.45';label.textContent='Голос Фёдора Борисовича Фантомова — компьютерная озвучка. Низкий голос старого охотника, паузы и шорох плёнки.';parent.append(label);}
+ function voiceCredit(parent){const label=document.createElement('p');label.className='pt-voice-credit';label.style.cssText='font-size:13px;color:#aab8ca;line-height:1.45';label.textContent='Голос Фёдора Борисовича Фантомова — компьютерная озвучка. Прежний голос Фантомова и звук старой плёнки.';parent.append(label);}
  function archiveOpen(returnTo=state==='menu'?'menu':'play'){
   if(!['play','menu','tape','tapeList'].includes(state))return;returnState=returnTo;resetInput();state='tapeList';Snd.music(false);const p=panel('📼 Галерея записей');voiceCredit(p);let count=0;
   for(const clip of PHANTOM_TAPES_DATA){if(progress().found[clip.id]){count++;button(p,clip.title,()=>play(clip.id,()=>archiveOpen(returnTo),{replay:true,returnState:returnTo}));}else{const locked=document.createElement('p');locked.textContent='🔒 Запись '+clip.id+' — ещё не найдена';p.append(locked);}}

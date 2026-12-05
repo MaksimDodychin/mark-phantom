@@ -1,6 +1,6 @@
 {
-  "version": "fyodor-old-hunter-v2",
+  "version": "fyodor-original-restored",
   "type": "synthetic",
   "source": "macOS Milena",
-  "performance": "Lower register, deliberate pauses, subdued old cassette texture; not the original actor"
+  "performance": "Original released cassette voice restored: rate 155, pitch 0.78, original VHS filter. No Mildenhall voice conversion."
 }
