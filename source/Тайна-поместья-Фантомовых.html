@@ -4085,7 +4085,7 @@ function spawnLibraryGhosts() {
 
 // 🕸 паутина по углам всех комнат — под каждой прячется фиолетовый кристалл
 function buildCobwebs() {
-  webs.forEach(w => world.remove(w.mesh)); webs = [];
+  disposeTransientObjects(webs.map(w=>w.mesh)); webs = [];
   const места = [[-8.6, -22.4, 4.2], [8.6, -22.4, 4.2], [-8.6, 5.6, 4.0], [8.6, 5.6, 4.0],
                  [-27, -19, 4.2], [-27, 4.0, 4.0], [-12.6, -21, 3.6],
                  [26.5, -19, 4.2], [12.4, 4.2, 4.0], [24, -21, 3.4]];
@@ -4592,15 +4592,32 @@ function addPickup(kind, x, z, label) {
 }
 
 /* ── СТАРТ ─────────────────────────────────────────────────────────── */
+// Удалённые модели больше не занимают видеопамять. Общие ресурсы живой сцены сохраняем.
+function disposeTransientObjects(objects){
+  const geometries=new Set(),materials=new Set(),textures=new Set();
+  const visit=(root,add)=>root.traverse(o=>{
+    if(add&&o.isInstancedMesh&&o.dispose)o.dispose();
+    if(o.geometry) geometries[add?'add':'delete'](o.geometry);
+    for(const m of (Array.isArray(o.material)?o.material:[o.material])) if(m){
+      materials[add?'add':'delete'](m);
+      for(const value of Object.values(m)) if(value&&value.isTexture) textures[add?'add':'delete'](value);
+    }
+  });
+  for(const root of objects) if(root){visit(root,true);root.removeFromParent();}
+  visit(scene,false);
+  for(const t of [scene.background,scene.environment]) if(t&&t.isTexture) textures.delete(t);
+  geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose());
+}
+
 function startGame(stageId) {
   window.PhantomTapes?.reset();
   // чистим прошлый заход
-  [...ghosts, ...mice, ...pickups].forEach(o => world.remove(o.mesh));
+  disposeTransientObjects([...ghosts,...mice,...pickups].map(o=>o.mesh));
   ghosts = []; mice = []; pickups = [];
-  shots.forEach(s => world.remove(s.mesh)); shots = [];
+  disposeTransientObjects(shots.map(s=>s.mesh)); shots = [];
   props.forEach(p => { p.possessedBy = null; p.inNozzle = false; p.suckT = 0;
                        p.mesh.visible = true; p.mesh.position.set(p.x, p.baseY, p.z); });
-  crystals.forEach(c => world.remove(c.mesh)); crystals = []; gems = 0;
+  disposeTransientObjects(crystals.map(c=>c.mesh)); crystals = []; gems = 0;
   cloths.forEach(c => {                              // вернуть полотенца на вешалки
     if (c.снят && c.родитель) c.родитель.add(c.mesh);
     c.снят = false; c.t = 0; c.mesh.rotation.z = 0; c.mesh.position.z = 0;
@@ -4874,6 +4891,7 @@ addEventListener('touchend', e => {
     if (t.identifier === lookId) { lookId = null; lookLast = null; }
   }
 });
+addEventListener('touchcancel',resetFocusInput);
 renderer.domElement.addEventListener('touchstart', e => {
   const t = e.changedTouches[0];
   if (lookId === null) { lookId = t.identifier; lookLast = { x:t.clientX, y:t.clientY }; }
@@ -4882,6 +4900,7 @@ function bindHold(id, on, off) {
   const b = $(id);
   b.addEventListener('touchstart', e => { e.preventDefault(); b.classList.add('press'); on(); }, { passive:false });
   b.addEventListener('touchend', e => { e.preventDefault(); b.classList.remove('press'); off && off(); }, { passive:false });
+  b.addEventListener('touchcancel', e => { e.preventDefault(); b.classList.remove('press'); off && off(); }, { passive:false });
   b.addEventListener('mousedown', () => { b.classList.add('press'); on(); });
   b.addEventListener('mouseup', () => { b.classList.remove('press'); off && off(); });
 }
@@ -6608,6 +6627,16 @@ if(chapterNames[requestedChapter]){
   chapterButton.textContent=chapterNames[requestedChapter];chapterButton.onclick=()=>startGame(requestedChapter);
   $('menu').prepend(chapterButton);
 }
+
+// Отпускаем управление, если браузер не прислал keyup/pointerup при уходе из игры.
+function resetFocusInput(){
+  for (const k of Object.keys(keys)) keys[k] = false;
+  stickId=lookId=lookLast=null;stickV.x=stickV.y=0;
+  knob.style.left=knob.style.top='37px';mode=null;target=null;diveHeld=false;Snd.suckOff();
+  document.querySelectorAll('.press').forEach(e=>e.classList.remove('press'));
+}
+addEventListener('blur',resetFocusInput);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)resetFocusInput();});
 window.__dbg = {
   get vault3D(){return vault3D ? {open:vault3D.open,kind:vault3D.kind,rotation:vault3D.rotation,zoom:vault3D.zoom,contexts:1}:null;},
   get state(){ return state; },
